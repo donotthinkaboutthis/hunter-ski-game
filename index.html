@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Hunter Mountain Ski</title>
-<meta name="claude:search" content="A realistic 3D downhill skiing game set on the real Hunter Mountain in the Catskills, New York. Pick a trail such as Hellgate or K27, carve, tuck, jump and race to the base lodge. Snowy forest, chairlifts and mountain views, built from survey data. A ski simulator similar to Downhill, SSX or Steep.">
+<title>Hunter Mountain Ski and Snowboard</title>
+<meta name="claude:search" content="A realistic 3D downhill skiing and snowboarding game set on the real Hunter Mountain in the Catskills, New York. Pick a trail such as Hellgate or K27, carve, tuck, jump and race to the base lodge. Snowy forest, chairlifts and mountain views, built from survey data. A ski simulator similar to Downhill, SSX or Steep.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="Ski game view"></canvas>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 <div id="hud" hidden>
   <div id="speed"><b id="mph">0</b><span>mph</span></div>
   <div id="clock"><b id="time">0:00.0</b><span id="alt"></span></div>
@@ -22,13 +22,24 @@
 <main id="menu">
   <section id="title">
     <h1>Hunter Mountain</h1>
-    <p id="lead">Ski the real front side, from the Kaatskill Flyer to the base lodge. Every trail, lift and tree line comes from survey data.</p>
+    <p id="lead">Ride the real front side, from the top of the Kaatskill Flyer to the base lodge. Every trail, lift and tree line comes from survey data.</p>
     <div id="load"><i></i><span>Loading the mountain</span></div>
+    <div id="ride" hidden>
+      <div class="pick" role="group" aria-label="Skis or snowboard"><button data-kind="ski">Skis</button><button data-kind="board">Snowboard</button></div>
+      <div class="pick" id="stance" role="group" aria-label="Snowboard stance"><button data-goofy="0" title="Left foot forward">Regular</button><button data-goofy="1" title="Right foot forward">Goofy</button></div>
+    </div>
     <div id="runs" hidden role="group" aria-label="Choose a trail"></div>
     <button id="go" hidden>Drop in</button>
-    <dl id="keys" hidden><div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Turn</dd></div><div><dt><kbd>&uarr;</kbd></dt><dd>Tuck</dd></div><div><dt><kbd>&darr;</kbd></dt><dd>Stop</dd></div><div><dt><kbd>Space</kbd></dt><dd>Hold, release to jump</dd></div><div><dt><kbd>Z</kbd><kbd>X</kbd></dt><dd>Flip in the air</dd></div><div><dt><kbd>C</kbd></dt><dd>Goggle view</dd></div></dl>
+    <dl id="keys" hidden></dl>
   </section>
-  <section id="card" hidden><h2 id="ch"></h2><dl id="stats"></dl><div class="row"><button id="again"></button><button id="other" class="quiet">Pick another trail</button></div></section>
+  <section id="card" hidden>
+    <div id="sum"><h2 id="ch"></h2><dl id="stats"></dl><div class="row"><button id="again"></button><button id="redo" class="quiet" hidden>Start again</button><button id="other" class="quiet">Pick another trail</button></div></div>
+    <div id="help" hidden>
+      <h3>How to ride</h3>
+      <table id="ctl"></table>
+      <ul id="tips"></ul>
+    </div>
+  </section>
 </main>
 <p id="credit">Terrain: USGS 3DEP. Trails and lifts: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Contains modified Copernicus Sentinel data 2026. Not affiliated with Hunter Mountain.</p>
 <div id="fps" hidden></div>

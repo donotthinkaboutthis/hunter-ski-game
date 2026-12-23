@@ -61,7 +61,7 @@ vec3 hillLit(vec2 p,vec2 sl,vec4 k,float sun,float t){
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y)); float nl=max(dot(N,uSun),0.); vec3 amb=skyAmb(N);
   vec3 snow=SNOWA*clamp(.74*exp((tone-.5)*2.4),.16,.98)*(SUNC*nl*sun+amb);
   // woods from afar are bark and needles, close by they are snow striped with the shadows of trunks
-  vec3 wood=mix(vec3(.158,.143,.137),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*.92;
+  vec3 wood=mix(vec3(.158,.143,.137),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*mix(2.1,.92,sun); // in shade the snow between the trunks does the lighting
   float dap=mix(.42,smoothstep(.40,.72,vn(vec2(q.x/1.5,q.y/16.))),k0)*mix(1.,.45,con); vec3 flr=SNOWA*mix(.86,.60,con)*(1.-.25*smoothstep(-.1,.4,n1))*(SUNC*nl*sun*dap+amb*mix(.80,.55,con));
   return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); }
 float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.16; }
@@ -81,7 +81,7 @@ void main(){
   if(tv>0.&&fp<.30){ float e=max(.045,fp); float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b*sat(.25+1.1*cav+.5*d5.z))*tv; dep=sat(-c0/.12)*tv; }
   // corduroy left by the groomer, ribs running down the trail
   vec2 lc=texture(uLane,u).rg; float lane=lc.x, comb=smoothstep(.55,.95,lc.y), across=lane+.10*d2.z+.05*d1.z; vec2 lg=vec2(dFdx(lane),dFdy(lane)); float lw=length(lg); vec2 gx=vec2(texture(uLane,u+vec2(1./1500.,0.)).r-lane,texture(uLane,u+vec2(0.,1./1200.)).r-lane)*.5; gx/=max(length(gx),.2);
-  float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*comb*(1.-ds)*(1.-smoothstep(.009,.026,lw))*worn, ph=across*TAU/.085;
+  float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*comb*(1.-ds)*(1.-smoothstep(.006,.017,lw))*worn, ph=across*TAU/.085;
   float ps=abs(fract(lane/4.6)-.5)*4.6, seam=groom*comb*(1.-ds)*(1.-smoothstep(.03,.12,ps))*ow(.3,lw);
   sl+=det*rough*.95+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));

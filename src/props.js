@@ -2,8 +2,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
 import { clamp, H, W } from './world.js';
-import { Skier, OUTFITS } from './skier.js';
-import { Ride, DT, wrap } from './ride.js';
 import { Builder, Plan, MAT, lin, SNOW } from './build.js';
 import { lodges, row } from './lodges.js';
 
@@ -73,7 +71,7 @@ export class Props {
       });
       // two sagging ropes and the chairs that ride them
       const path = []; for (const s of [-3, 3]) for (let i = 0; i + 1 < top.length; i++) { const [ax, ay, az, ya] = top[i], [bx, by, bz, yb] = top[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / 14)); let q = null; for (let k = 0; k <= n; k++) { const t = k / n, yw = ya, c = [ax + (bx - ax) * t + Math.cos(ya + (yb - ya) * t) * s, ay + (by - ay) * t - L * L * .00042 * 4 * t * (1 - t), az + (bz - az) * t - Math.sin(ya + (yb - ya) * t) * s]; if (q) this.at(c[0], c[2]).tube(I4, q, c, .028, .028, DARK, 4); q = c; if (s < 0 ? k < n || i + 2 === top.length : k < n || i + 2 === top.length) path.push([...c, s]); } }
-      const up = path.filter(q => q[3] < 0), dn = path.filter(q => q[3] > 0).reverse(), loop = [...up, ...dn, up[0]], cum = [0]; for (let i = 1; i < loop.length; i++) cum.push(cum[i - 1] + Math.hypot(loop[i][0] - loop[i - 1][0], loop[i][1] - loop[i - 1][1], loop[i][2] - loop[i - 1][2])); const tot = cum.at(-1), gap = 21, n = Math.floor(tot / gap); this.lines.push({ loop, cum, tot, n, gap: tot / n, speed: /Flyer|Express/.test(l.n) ? 4.8 : 2.4, off: all.length }); for (let i = 0; i < n; i++) all.push(0);
+      const up = path.filter(q => q[3] < 0), dn = path.filter(q => q[3] > 0).reverse(), loop = [...up, ...dn, up[0]], cum = [0]; for (let i = 1; i < loop.length; i++) cum.push(cum[i - 1] + Math.hypot(loop[i][0] - loop[i - 1][0], loop[i][1] - loop[i - 1][1], loop[i][2] - loop[i - 1][2])); const tot = cum.at(-1), gap = 21, n = Math.floor(tot / gap); this.lines.push({ loop, cum, tot, n, gap: tot / n, fast: /Flyer|Express/.test(l.n), speed: /Flyer|Express/.test(l.n) ? 4.8 : 2.4, off: all.length, half: up.length, foot: top[0], up: new Uint8Array(n), turn: new Uint16Array(n) }); for (let i = 0; i < n; i++) all.push(0);
     }
     const g = new THREE.InstancedBufferGeometry(); for (const k in cg.attributes) g.setAttribute(k, cg.attributes[k]); this.chairs = new THREE.InstancedBufferAttribute(new Float32Array(all.length * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', this.chairs); g.instanceCount = all.length; const m = new THREE.Mesh(g, this.imat); m.frustumCulled = false; this.group.add(m);
   }
@@ -103,26 +101,10 @@ export class Props {
     this.group.add(new THREE.Mesh(ge, material({ side: THREE.DoubleSide, uniforms: { uT: { value: tex } }, vert: 'in vec3 aN; out vec3 vP,vN; out vec2 vU; void main(){ vP=position; vN=aN; vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', frag: 'in vec3 vP,vN; in vec2 vU; uniform sampler2D uT; void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, a=texture(uT,vU).rgb; vec3 c=sunShade(vN,a,rd,.1,0.,.05,20.,0.)*bakedSun(vP.xz)+a*snowAmb(vN,.7)*1.3; outC=vec4(air(c,cameraPosition,rd,t),1.); }' })));
   }
   update(t) {
-    const A = this.chairs.array; let o = 0; for (const l of this.lines) { let j = 0; const s0 = (t * l.speed) % l.gap; for (let i = 0; i < l.n; i++) { const s = s0 + i * l.gap; while (j + 2 < l.cum.length && l.cum[j + 1] < s) j++; const a = l.loop[j], b = l.loop[j + 1], k = clamp((s - l.cum[j]) / (l.cum[j + 1] - l.cum[j] || 1), 0, 1); A[o++] = a[0] + (b[0] - a[0]) * k; A[o++] = a[1] + (b[1] - a[1]) * k; A[o++] = a[2] + (b[2] - a[2]) * k; A[o++] = Math.atan2(b[0] - a[0], b[2] - a[2]); } } this.chairs.needsUpdate = true;
+    const A = this.chairs.array; let o = 0; for (const l of this.lines) { let j = 0; const run = t * l.speed, s0 = run % l.gap, gone = run / l.gap | 0; for (let i = 0; i < l.n; i++) { const s = s0 + i * l.gap; while (j + 2 < l.cum.length && l.cum[j + 1] < s) j++; l.up[i] = j < l.half - 1 && j > 0 ? 1 : 0; l.turn[i] = ((i - gone) % l.n + l.n) % l.n; const a = l.loop[j], b = l.loop[j + 1], k = clamp((s - l.cum[j]) / (l.cum[j + 1] - l.cum[j] || 1), 0, 1); A[o++] = a[0] + (b[0] - a[0]) * k; A[o++] = a[1] + (b[1] - a[1]) * k; A[o++] = a[2] + (b[2] - a[2]) * k; A[o++] = Math.atan2(b[0] - a[0], b[2] - a[2]); } } this.chairs.needsUpdate = true;
   }
 }
 export function symbol(g, d, x, y, r) {
   g.save(); g.translate(x, y); g.lineWidth = r * .12; g.strokeStyle = '#fff'; const D = o => { g.beginPath(); g.moveTo(o, -r); g.lineTo(o + r * .8, 0); g.lineTo(o, r); g.lineTo(o - r * .8, 0); g.closePath(); g.fillStyle = '#0b0c0e'; g.fill(); g.stroke(); };
   if (d === 'easy') { g.beginPath(); g.arc(0, 0, r * .85, 0, 7); g.fillStyle = '#18a058'; g.fill(); g.stroke(); } else if (d === 'expert') { D(-r * .55); D(r * .55); } else if (d === 'advanced') D(0); else { g.fillStyle = '#1b6fd0'; g.fillRect(-r * .78, -r * .78, r * 1.56, r * 1.56); g.strokeRect(-r * .78, -r * .78, r * 1.56, r * 1.56); } g.restore();
-}
-// Other people on the hill. They follow the mapped trails with the same physics as you.
-export class Crowd {
-  constructor(world, n) { this.w = world; this.group = new THREE.Group(); this.shadow = new THREE.Group(); this.a = []; const T = world.info.trails.filter(t => t.p.length > 3 && t.p[0][0] > 700 && t.p.every(q => q[1] > 900 && q[0] < 2900)); for (let i = 0; i < n; i++) { const s = new Skier(OUTFITS[1 + i % (OUTFITS.length - 1)]); this.group.add(s.group); this.shadow.add(s.shadow); this.a.push({ s, r: new Ride(world), T, ph: i * 1.7, pace: 7 + (i * 37 % 10) * .7, on: false, acc: 0 }); } this.seed = 5; }
-  rnd() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; }
-  place(a, p) { // somewhere down a trail near the player but out of sight of a sudden pop
-    for (let k = 0; k < 14; k++) { const t = a.T[this.rnd() * a.T.length | 0], i = this.rnd() * (t.p.length - 1) | 0, u = this.rnd(), x = t.p[i][0] + (t.p[i + 1][0] - t.p[i][0]) * u, z = t.p[i][1] + (t.p[i + 1][1] - t.p[i][1]) * u, d = Math.hypot(x - p.x, z - p.z); if (d < 70 || d > 420) continue; if (this.w.sample(0, x, z) < .6) continue; a.t = t; a.i = i + 1; a.r.reset(x, z, Math.atan2(t.p[i + 1][0] - x, t.p[i + 1][1] - z)); a.r.state = 'ride'; a.r.spd = 6; a.side = (this.rnd() - .5) * 8; a.on = true; a.s.ready = false; return; } a.on = false;
-  }
-  update(dt, p, t) {
-    for (const a of this.a) {
-      const r = a.r, d = a.on ? Math.hypot(r.x - p.x, r.z - p.z) : 1e9; if (d > 480 || (a.on && r.stuck > 4)) this.place(a, p); a.s.group.visible = a.s.shadow.visible = a.on && d < 300; if (!a.on) continue;
-      const g = a.t.p[a.i], ex = g[0] - r.x, ez = g[1] - r.z; if (Math.hypot(ex, ez) < 16) { if (++a.i >= a.t.p.length) { let best = null; for (const q of a.T) for (let i = 0; i + 1 < q.p.length; i++) if (q !== a.t && Math.hypot(q.p[i][0] - r.x, q.p[i][1] - r.z) < 32 && this.w.height(...q.p.at(-1)) < r.y - 4) { best = [q, i + 1]; break; } if (best) [a.t, a.i] = best; else { this.place(a, p); continue; } } }
-      const want = Math.atan2(ex, ez) + Math.sin(t * .95 + a.ph) * .62, e = wrap(want - r.yaw), inp = { steer: clamp(-e * 1.6, -.85, .85), brake: clamp((r.spd - a.pace) * .16, 0, .7), tuck: 0, jump: false, flip: 0 }; if (d < 9) { const s = Math.sign((p.x - r.x) * -Math.cos(r.dir) + (p.z - r.z) * Math.sin(r.dir)) || 1; inp.steer = -s * .8; }
-      a.acc = Math.min(.06, a.acc + dt); while (a.acc >= DT * 2) { r.step(inp); a.acc -= DT * 2; r.events.length = 0; r.step(inp); } r.safe = r.safe > 0 ? r.safe : 0; if (d < 300) a.s.pose(r, this.w, dt);
-    }
-  }
 }

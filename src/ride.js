@@ -1,5 +1,5 @@
 // The ride: fixed 120 Hz ski simulation on the open mountain. Speed, grip, pop and landing rules started from
-// Sim.h in Downhill by Ethan (MIT, see THIRD_PARTY.md) and were rebuilt for two skis and no fixed course.
+// Sim.h in Downhill by Ethan (MIT, see THIRD_PARTY.md) and were rebuilt for skis or a snowboard and no fixed course.
 import { clamp, lerp, smooth, W, H } from './world.js';
 
 export const DT = 1 / 120, G = 9.81, PI = Math.PI;
@@ -7,10 +7,10 @@ export const wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - 
 const TRICK = [0, 250, 650, 1150, 1800, 2600];
 
 export class Ride {
-  constructor(world) { this.w = world; this.g = { x: 0, z: 0 }; this.obs = []; this.g2 = { x: 0, z: 0 }; this.reset(915, 1597, 0); }
+  constructor(world) { this.w = world; this.kind = 'ski'; this.goofy = false; this.g = { x: 0, z: 0 }; this.obs = []; this.g2 = { x: 0, z: 0 }; this.reset(915, 1597, 0); }
   reset(x, z, yaw) {
     const w = this.w; Object.assign(this, { x, z, y: w.height(x, z), vx: 0, vy: 0, vz: 0, spd: 0, dir: yaw, yaw, steer: 0, lean: 0, tuck: 0, brake: 0, load: 0, air: false, airT: 0, est: 0, big: false, spin: 0, spinRate: 0, flip: 0, flipRate: 0, flipN: 0, flipDir: 0, grab: 0, grabT: 0, ground: 9, land: 0, tumble: 0, safe: 1, skid: 0, prevJump: false, popped: false, pop: 9,
-      state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
+      sw: false, grabN: 'Indy', state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
     this.normal(); return this;
   }
   say(type, a, b, tone = 0) { this.events.push({ type, a, b, tone }); }
@@ -30,12 +30,12 @@ export class Ride {
   }
   glide(i, dt) {
     const w = this.w, g = w.grad(this.x, this.z, .45, this.g), sn = this.snow = w.snow(this.x, this.z), sd = Math.sin(this.dir), cd = Math.cos(this.dir), sl = g.x * sd + g.z * cd, c = 1 / Math.sqrt(1 + sl * sl);
-    this.normal(); const v = this.spd, steep = Math.hypot(g.x, g.z), ice = this.ice = sn.groom * smooth(.30, .62, steep) * .55;
+    this.normal(); const v = this.spd, brd = this.kind === 'board', steep = Math.hypot(g.x, g.z), ice = this.ice = sn.groom * smooth(.30, .62, steep) * .55;
     this.sink += ((.012 + .15 * sn.loose / (1 + v * v / 160) + .03 * sn.loose * Math.abs(this.lean)) - this.sink) * Math.min(1, dt * 14);
     const slip = wrap(this.yaw - this.dir), hold = this.brake;
-    let a = -G * sl * c - .24 - sn.loose * (.30 + 7. * this.sink * smooth(1, 9, v)) - lerp(.0062, .0029, this.tuck) * v * v * (1 - .12 * ice) - .55 * this.lean * this.lean - hold * (1 - .30 * ice) * (5.6 + .06 * v) - Math.abs(Math.sin(slip)) * v * .42;
+    let a = -G * sl * c - .24 - sn.loose * (.30 + 7. * this.sink * smooth(1, 9, v)) * (brd ? .74 : 1) - lerp(.0062, brd ? .0036 : .0029, this.tuck) * v * v * (1 - .12 * ice) - .55 * this.lean * this.lean - hold * (1 - .30 * ice) * (5.6 + .06 * v) - Math.abs(Math.sin(slip)) * v * .42;
     if (this.tumble > 0) a -= 2.6 * Math.max(0, v - 3); if (this.state === 'done') a -= 2;
-    if (this.state === 'ride' && !i.brake && this.tumble <= 0 && v < 6.5) a += (1.5 + 2.2 * i.tuck) * (1 - v / 6.5) + Math.max(0, G * sl * c) * (1 - v / 6.5) * .9; // skate and pole until gravity takes over
+    if (this.state === 'ride' && !i.brake && this.tumble <= 0 && v < 6.5) a += (1.5 + 2.2 * i.tuck) * (brd ? .8 : 1) * (1 - v / 6.5) + Math.max(0, G * sl * c) * (1 - v / 6.5) * .9; // skate and pole until gravity takes over
     this.spd = Math.max(0, v + a * dt); if (hold > .5 && this.spd < .4 && Math.abs(a) * dt < .4) this.spd *= .9;
     // edges: quick at low speed, long arcs at high speed
     let rate = lerp(2.15, .98, clamp((v - 4) / 24, 0, 1)) * lerp(1, .62, this.tuck) * lerp(1, 1.45, hold) * (1 - .12 * sn.loose); if (this.tumble > 0) rate *= .1;
@@ -52,7 +52,7 @@ export class Ride {
     const cling = 6 + 9 * this.brake + (this.ground < .15 ? 30 * this.land : 0), drop = this.vy - vg;
     if (can && this.lift(nx, nz, hs, dt) && drop > (G + cling) * dt * .5 && v > 7) { const up = this.vy + (this.load > 0 ? 1.4 + 1.8 * this.load : 0); this.popped = this.load > 0; this.load = 0; this.leave(hs, up); this.advance(dt); return; }
     if (!i.jump) this.load = Math.max(0, this.load - dt * 6);
-    this.gload += ((vg - this.vy) / dt / G * .5 + 1 - this.gload) * Math.min(1, dt * 12); this.x = nx; this.z = nz; this.y = ny; this.vx = Math.sin(this.dir) * hs; this.vz = Math.cos(this.dir) * hs; this.vy = vg; this.height = 0; this.spin *= Math.exp(-dt * 8); this.flip *= Math.exp(-dt * 8);
+    this.gload += ((vg - this.vy) / dt / G * .5 + 1 - this.gload) * Math.min(1, dt * 12); this.x = nx; this.z = nz; this.y = ny; this.vx = Math.sin(this.dir) * hs; this.vz = Math.cos(this.dir) * hs; this.vy = vg; this.height = 0; this.spin *= Math.exp(-dt * (Math.abs(this.spin) > .8 ? 5 : 8)); this.flip *= Math.exp(-dt * 8);
     if (this.state === 'ride' && this.spd < .5 && !i.brake) { this.stuck += dt; } else this.stuck = 0;
   }
   // would a ballistic skier clear the snow over the next quarter second?
@@ -68,7 +68,7 @@ export class Ride {
     if (this.big && this.tumble <= 0 && this.state === 'ride') {
       const tgt = Math.round((this.spin + this.spinRate * .2) / PI) * PI, set = !this.popped || Math.abs(i.steer) < .3 || (ttg < .24 && Math.abs(tgt - this.spin) < 1);
       if (set) this.spinRate += ((tgt - this.spin) * 62 - this.spinRate * 15) * dt; else if (this.airT > .08) this.spinRate += clamp(-i.steer * 6.4 - this.spinRate, -26 * dt, 26 * dt); this.spin += this.spinRate * dt;
-      const gb = i.jump && this.airT > .18 && ttg > .16; this.grab = clamp(this.grab + (gb ? dt : -dt) / .16, 0, 1); if (this.grab > .7) this.grabT += dt;
+      const gb = i.jump && this.airT > .18 && ttg > .16; if (gb && !this.grab) this.grabN = i.tuck ? 'Nose' : i.brake ? 'Tail' : i.steer * this.toes() < -.3 ? 'Melon' : 'Indy'; this.grab = clamp(this.grab + (gb ? dt : -dt) / .16, 0, 1); if (this.grab > .7) this.grabT += dt;
       const left = this.est - this.airT; if (i.flip && !this.flipN && left > .5) { this.flipN = 1; this.flipDir = i.flip; } if (this.flipN && i.flip === this.flipDir && this.flipN < 3) { const need = (2 * PI * (this.flipN + 1) - this.flip * this.flipDir) / 10.5 + .24; if (this.flip * this.flipDir - 2 * PI * (this.flipN - 1) > 4.2 && left > need) this.flipN++; }
       if (this.flipN) { const rem = 2 * PI * this.flipN - this.flip * this.flipDir, want = Math.min(10.5, Math.max(4.6, rem / Math.max(.06, left - .24)), rem * 7); let r = this.flipRate * this.flipDir; r += clamp(want - r, -120 * dt, 42 * dt); this.flipRate = r * this.flipDir; this.flip += this.flipRate * dt; }
     }
@@ -77,13 +77,21 @@ export class Ride {
   touch() {
     const g = this.w.grad(this.x, this.z, .45, this.g), l = 1 / Math.hypot(g.x, 1, g.z), vg = g.x * this.vx + g.z * this.vz, imp = Math.max(0, (vg - this.vy) * l), str = clamp((imp - 1.2) / 9.5, 0, 1), hs = Math.hypot(this.vx, this.vz), tl = Math.hypot(hs, vg) || 1, s = (this.vx * this.vx + this.vz * this.vz + this.vy * vg) / tl;
     this.air = false; this.spd = Math.max(s, hs * .8) * (1 - .05 * str); this.vy = vg; this.ground = 0; this.land = str; this.height = 0; this.say('land', str);
-    const halves = Math.round(Math.abs(this.spin) / PI), err = Math.abs(Math.abs(this.spin) - halves * PI), turns = Math.round(Math.abs(this.flip) / (2 * PI)), ferr = Math.abs(wrap(this.flip)), front = this.flip > 0, turned = this.spin; this.spin = wrap(this.spin - (halves % 2 ? 0 : 0)); if (halves % 2) { this.spin = 0; } else this.spin = wrap(turned); this.flip = wrap(this.flip); this.spinRate = this.flipRate = 0; this.flipN = 0; this.grab = 0; this.load = 0;
+    const halves = Math.round(Math.abs(this.spin) / PI), err = Math.abs(Math.abs(this.spin) - halves * PI), turns = Math.round(Math.abs(this.flip) / (2 * PI)), ferr = Math.abs(wrap(this.flip)), front = this.flip > 0, turned = this.spin; let name = this.trick(halves, turns, front, turned);
+    // half turns: a board just carries on the other way round, a skier swings back to face downhill
+    if (halves % 2 && this.kind === 'board') { this.sw = !this.sw; this.spin = wrap(turned - Math.sign(turned) * PI); } else this.spin = wrap(turned); this.flip = wrap(this.flip); this.spinRate = this.flipRate = 0; this.flipN = 0; this.grab = 0; this.load = 0;
     if (this.state !== 'ride' || this.tumble > 0) return; this.bestAir = Math.max(this.bestAir, this.airT);
     if (ferr > 1.05) return this.fall('Under-rotated'); if (err > 1.3) return this.fall('Caught an edge'); if (imp > 13.5) return this.fall('Too much air');
     if (!this.big || this.airT < .6) return;
-    let pts = TRICK[Math.min(5, halves)] + [0, 900, 2600, 5200][turns] + Math.round(this.airT * 130), name = turns ? (turns > 1 ? ['', '', 'Double ', 'Triple '][turns] : '') + (front ? 'frontflip' : 'backflip') + (halves ? ' ' + halves * 180 : '') : halves ? `${halves * 180}` : this.airT > 1.6 ? 'Huge air' : 'Clean air';
-    if (this.grabT > .2) { pts += 180 + Math.round(this.grabT * 340); name += ' with a safety grab'; } name = name[0].toUpperCase() + name.slice(1); pts = Math.round(pts / 10) * 10; this.score += pts; this.tricks++; if (!this.bestTrick || pts > this.bestTrick[1]) this.bestTrick = [name, pts];
+    let pts = TRICK[Math.min(5, halves)] + [0, 900, 2600, 5200][turns] + Math.round(this.airT * 130), full = name;
+    if (this.grabT > .2) { pts += 180 + Math.round(this.grabT * 340); full = this.kind !== 'board' ? name + ' with a safety grab' : halves || turns ? `${name} ${this.grabN}` : `${this.grabN} grab`; } name = full[0].toUpperCase() + full.slice(1); pts = Math.round(pts / 10) * 10; this.score += pts; this.tricks++; if (!this.bestTrick || pts > this.bestTrick[1]) this.bestTrick = [name, pts];
     this.say('trick', name, `${this.airT.toFixed(1)} s in the air, +${pts.toLocaleString('en-US')}`, 1);
+  }
+  // +1 when the toes point right of travel: a regular rider, or a goofy one riding switch
+  toes() { return (this.goofy ? -1 : 1) * (this.sw ? -1 : 1); }
+  trick(halves, turns, front, turned) {
+    const deg = halves * 180, open = turned * this.toes() > 0; if (turns) return ['', '', 'Double ', 'Triple '][turns] + (front ? 'frontflip' : 'backflip') + (halves ? ' ' + deg : ''); if (!halves) return this.airT > 1.6 ? 'Huge air' : 'Clean air';
+    if (this.kind !== 'board') return `${deg}`; if (open && this.sw) return halves === 1 ? 'Half Cab' : halves === 2 ? 'Cab' : `Cab ${deg}`; return `${this.sw ? 'Switch ' : ''}${open ? 'frontside' : 'backside'} ${deg}`;
   }
   fall(why) { if (this.tumble > 0 || this.state !== 'ride') return; this.tumble = 1.5; this.falls++; this.spd *= .45; this.vx *= .45; this.vz *= .45; this.load = 0; this.grab = 0; this.spin = this.flip = 0; this.big = false; this.say('fall', why, 'Back on your feet in a second', 2); }
   hit() {

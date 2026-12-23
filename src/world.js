@@ -71,19 +71,19 @@ export class World {
   addPost(x, z, r, name) { this.posts.push([x, z, r, name]); }
   // distance to the nearest trail line, which also tells the groomer which way to drive
   lanes() {
-    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint8Array(NX * NZ).fill(255), C = this.comb = new Uint8Array(NX * NZ), R = 34;
+    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint8Array(NX * NZ).fill(255), C = this.comb = new Uint8Array(NX * NZ), Q = this.across = new Float32Array(NX * NZ).fill(90), R = 34;
     this.info.trails.forEach((t, id) => {
       for (let s = 0; s + 1 < t.p.length; s++) {
         const [ax, az] = t.p[s], [bx, bz] = t.p[s + 1], ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez || 1;
         const x0 = Math.max(0, (Math.min(ax, bx) >> 1) - R), x1 = Math.min(NX - 1, (Math.max(ax, bx) >> 1) + R), z0 = Math.max(0, (Math.min(az, bz) >> 1) - R), z1 = Math.min(NZ - 1, (Math.max(az, bz) >> 1) + R);
         for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
           const px = i * 2 + 1 - ax, pz = j * 2 + 1 - az, u = clamp((px * ex + pz * ez) / L, 0, 1), q = Math.hypot(px - ex * u, pz - ez * u), k = j * NX + i;
-          if (q < D[k]) { D[k] = q; I[k] = id; C[k] = s === 0 && u === 0 || s + 2 === t.p.length && u === 1 ? 0 : 1; }
+          if (q < D[k]) { D[k] = q; Q[k] = ex * pz < ez * px ? -q : q; I[k] = id; C[k] = s === 0 && u === 0 || s + 2 === t.p.length && u === 1 ? 0 : 1; }
         }
       }
     });
-    // the comb leaves no ribs past the end of a trail or along the line where two trails meet
-    const G = new Uint8Array(NX * NZ); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; if (C[k] && D[k] < 40) G[k] = D[k] < 3 || Math.hypot(D[k + 1] - D[k - 1], D[k + NX] - D[k - NX]) / 4 > .82 ? 1 : 0; } this.comb = G;
+    // across keeps the side of the line, so the ribs run straight over the middle. No ribs past the end of a trail or where two trails meet
+    const G = new Uint8Array(NX * NZ); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i, g = Math.hypot(Q[k + 1] - Q[k - 1], Q[k + NX] - Q[k - NX]) / 4; if (C[k] && D[k] < 40 && g > .82 && g < 1.15) G[k] = 1; } this.comb = G;
   }
   // uniform cubic B-spline over the 2 m grid: the same surface the vertex shader draws
   height(x, z) {
@@ -154,7 +154,7 @@ export function textures(world, renderer) {
   const M = MID.n, mh = new Float32Array(M * M), h20 = new Float32Array(M * M / 4), tone = new Uint8Array(M * M / 2); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) mh[j * M + i] = world.farH(MID.x0 + (i + .5) * MID.r, MID.z0 + (j + .5) * MID.r);
   for (let j = 0; j < M / 2; j++) for (let i = 0; i < M / 2; i++) { const k = (j * M + i) * 2; h20[j * M / 2 + i] = (mh[k] + mh[k + 1] + mh[k + M] + mh[k + M + 1]) / 4; }
   const s20 = shade(h20, M / 2, MID.r * 2); for (let i = 0; i < s20.length; i++) { tone[i * 2] = world.tone[i] < 50 ? 153 : world.tone[i]; tone[i * 2 + 1] = s20[i]; }
-  const laneHF = new Uint16Array(NX * NZ * 2); for (let i = 0; i < NX * NZ; i++) { laneHF[i * 2] = THREE.DataUtils.toHalfFloat(world.lane[i]); laneHF[i * 2 + 1] = world.comb[i] ? 0x3c00 : 0; }
+  const laneHF = new Uint16Array(NX * NZ * 2); for (let i = 0; i < NX * NZ; i++) { laneHF[i * 2] = THREE.DataUtils.toHalfFloat(world.across[i]); laneHF[i * 2 + 1] = world.comb[i] ? 0x3c00 : 0; }
   const rgba = new Uint8Array(world.mask.buffer.slice(0));
   return {
     height: tex(world.h, NX, NZ, THREE.RedFormat, THREE.FloatType), farHeight: tex(world.far, FAR.n, FAR.n, THREE.RedFormat, THREE.FloatType), midHeight: tex(world.mid, M, M, THREE.RedFormat, THREE.UnsignedByteType),

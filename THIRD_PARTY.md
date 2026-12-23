@@ -31,9 +31,9 @@ MIT License, see vendor/three-LICENSE.
 
 ## Data
 - Elevation and lidar: U.S. Geological Survey 3D Elevation Program, NY_FEMAR2_Central_2018_D19 (public domain).
-- Distant elevation: Terrain Tiles on AWS (SRTM and other sources, see https://registry.opendata.aws/terrain-tiles/).
+- Elevation outside the ski area: 3DEP 1/3 arc-second, tile n43w075 (public domain). Beyond 10 km: Terrain Tiles on AWS (SRTM and other sources, see https://registry.opendata.aws/terrain-tiles/).
 - Trails, lifts and buildings: OpenStreetMap contributors through Overture Maps, ODbL (https://www.openstreetmap.org/copyright).
-- Winter view of the Catskills: contains modified Copernicus Sentinel data 2026.
+- Tree cover of the Catskills in winter: contains modified Copernicus Sentinel data 2026.
 
 This game is not affiliated with or endorsed by Hunter Mountain or Vail Resorts.
 

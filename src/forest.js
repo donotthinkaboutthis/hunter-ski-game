@@ -22,52 +22,54 @@ export class Forest {
   // cards that turn to face you, eight pictures to a row. o: rows, half width and pixel size of the atlas, distance at which the cards hand over
   card(fc, fn, o) {
     return material({ uniforms: { uC: { value: fc }, uNm: { value: fn }, uGrow: { value: 1 }, uEye: { value: new THREE.Vector3() } }, alphaToCoverage: true, side: THREE.DoubleSide,
-      vert: /* glsl */`in vec4 aT; in vec3 aS; uniform float uGrow; uniform vec3 uEye; out vec2 vU; out vec3 vP,vR,vF; flat out vec4 vM; flat out float vT; out float vHf;
+      vert: /* glsl */`in vec4 aT,aS; uniform float uGrow; uniform vec3 uEye; out vec2 vU; out vec3 vP,vR,vF; flat out vec4 vM; flat out float vT,vS; out float vHf;
       void main(){ vec3 b=aT.xyz; vec2 to=normalize(cameraPosition.xz-b.xz); vec3 r=vec3(to.y,0.,-to.x); float H=aT.w, seed=h21(b.xz);
         float tile=floor(seed*8.), flip=fract(seed*97.)<.5?-1.:1., row=aS.x*${o.rows - 1}.; float hv=position.y; vHf=hv;
-        float wide=mix(1.12,1.,aS.x)*mix(.92,1.18,fract(seed*31.));
+        float wide=mix(1.12,1.,aS.x)*mix(${o.wide ?? '.92'},1.18,fract(seed*31.));
         // spruces turn a little towards you when seen from high above, so the crowns do not flatten
         vec3 P=b+r*position.x*${o.half}*H*uGrow*wide+vec3(0.,(hv*1.06-.02)*H,0.);
         float up=clamp((cameraPosition.y-P.y)/max(1.,distance(cameraPosition,b)),0.,.7); P.xz-=to*(hv-.35)*H*up*.35;
-        float d=distance(uEye.xz,b.xz); vM=vec4(aS.x,${o.fade},aS.y,seed); vT=${o.gain ?? '1.'}*exp((aS.z-.6)*1.9);
+        float d=distance(uEye.xz,b.xz); vM=vec4(aS.x,${o.fade},aS.y,seed); vT=${o.gain ?? '1.'}*exp((aS.z-.6)*1.9); vS=aS.w*1.2;
         if(vM.y<=0.) P=vec3(0.,-1e5,0.);
         vP=P; vR=r*flip; vF=vec3(to.x,0.,to.y); vU=vec2((tile+.5+position.x*flip*.498)/8.,1.-(row+1.-hv*.998-.001)/${o.rows}.); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
-      frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vP,vR,vF; flat in vec4 vM; flat in float vT; in float vHf; uniform sampler2D uC,uNm;
+      frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vP,vR,vF; flat in vec4 vM; flat in float vT,vS; in float vHf; uniform sampler2D uC,uNm;
       void main(){ vec4 c=texture(uC,vU); vec2 sz=vec2(${o.w}.,${o.h}.),dx=dFdx(vU)*sz,dy=dFdy(vU)*sz; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));
         float a=c.a*(1.+lod*mix(.22,${o.twig ?? '.13'},vM.x)); if(a<.12) discard; float w=max(fwidth(c.a),.0001);
         a=lod<1.?sat((a-.45)/max(w*1.5,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy+vM.w)*.6) discard;
         vec3 q=texture(uNm,vU).xyz*2.-1.; vec3 N=normalize(vR*q.x+vec3(0.,1.,0.)*q.z-vF*q.y+vec3(0.,.05,0.));
         vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vT*mix(vec3(1.),vec3(1.05,.98,.92),vM.w);
-        float vis=smoothstep(.0,.10,bakedWide(vP.xz)+vHf*.12);
+        float bw=bakedWide(vP.xz), vis=smoothstep(.0,.10,bw+vHf*.12*smoothstep(.0,.04,bw)); // tops catch the sun, but not behind a mountain
+        vis*=mix(vS,max(vS,.70),smoothstep(.70,1.,vHf)); // and where it only grazes the slope, each tree shades the next
         outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z,vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
   }
-  // one draw call for a patch of cards. at: x, y, z, height; look: kind, density, tone
+  // one draw call for a patch of cards. at: x, y, z, height; look: kind, density, tone, how squarely the sun meets the slope
   patch(mat, at, look, reach, most, from = 0, to = 1e9) {
     const g = new THREE.InstancedBufferGeometry(), n = at.length / 4, box = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { const k = i * 4; box.expandByPoint(v.set(at[k], at[k + 1], at[k + 2])); box.expandByPoint(v.set(at[k], at[k + 1] + at[k + 3], at[k + 2])); } box.expandByScalar(mat === this.standMat ? 20 : 5);
     this.quad ??= [new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3), new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)]; g.setAttribute('position', this.quad[0]); g.setIndex(this.quad[1]);
-    g.setAttribute('aT', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(look, 3, true)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.instanceCount = n;
+    g.setAttribute('aT', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(look, 4, true)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.instanceCount = n;
     const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.userData = { n, c: box.getCenter(new THREE.Vector3()), r: g.boundingSphere.radius, grow: 1, reach, most, from, to }; m.renderOrder = 1; m.onBeforeRender = () => { mat.uniforms.uGrow.value = m.userData.grow; mat.uniformsNeedUpdate = true; }; this.group.add(m); this.cells.push(m);
   }
+  graze(x, z) { const { w } = this, gx = (w.farH(x + 12, z) - w.farH(x - 12, z)) / 24, gz = (w.farH(x, z + 12) - w.farH(x, z - 12)) / 24, nl = Math.max(0, (SUN.y - gx * SUN.x - gz * SUN.z) / Math.hypot(gx, 1, gz)); return 255 * clamp((.153 + .55 * nl) / .43, 0, 1.2) / 1.2; }
   far(fc, fn) {
     const { w } = this, T = w.tree, cells = new Map(), out = (x, z) => x < 0 || z < 0 || x >= W || z >= H; let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < w.nTree; i++) { const x = T.x[i], z = T.z[i], k = out(x, z) ? 1e5 + ((x + 1000) / 280 | 0) + ((z + 1000) / 280 | 0) * 64 : (x / SIZE | 0) + (z / SIZE | 0) * 64; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); }
     const o = { rows: 2, half: '.265', w: 4096, h: 2048, fade: `smoothstep(${NEAR - FADE}.,${NEAR}.,d)` }; this.farMat = this.card(fc, fn, o); this.beltMat = this.card(fc, fn, { ...o, fade: o.fade + `*(1.-smoothstep(${SWAP + 20}.,${SWAP + 90}.,d))` });
     for (const [key, a] of cells) {
       for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
-      const t = new Float32Array(a.length * 4), s = new Uint8Array(a.length * 3); a.forEach((i, n) => { const x = T.x[i], z = T.z[i]; t.set([x, T.y[i], z, T.h[i]], n * 4); s.set([T.k[i] ? 0 : 255, w.dense(x, z) * 255, out(x, z) ? 255 * clamp(w.toneAt(x, z), .4, .8) : 153], n * 3); });
+      const t = new Float32Array(a.length * 4), s = new Uint8Array(a.length * 4); a.forEach((i, n) => { const x = T.x[i], z = T.z[i]; t.set([x, T.y[i], z, T.h[i]], n * 4); s.set([T.k[i] ? 0 : 255, w.dense(x, z) * 255, out(x, z) ? 255 * clamp(w.toneAt(x, z), .4, .8) : 153, out(x, z) ? this.graze(x, z) : 212], n * 4); });
       key < 1e5 ? this.patch(this.farMat, t, s, q => 420 + 480 * q, 2.6) : this.patch(this.beltMat, t, s, () => 900, 1, 0, SWAP + 90);
     }
   }
   stands(cc, cn) {
     const { w } = this, S = 20, C = 500; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, a = [], b = [];
-    this.standMat = this.card(cc, cn, { rows: 3, half: '1.06', w: 2048, h: 384, gain: 'mix(1.25,2.0,aS.x)', twig: '.30', fade: `smoothstep(${SWAP}.,${SWAP + 70}.,d)*(1.-smoothstep(${STANDS - 900}.,${STANDS}.,d))` });
+    this.standMat = this.card(cc, cn, { rows: 3, half: '1.06', w: 2048, h: 384, wide: '.62', gain: 'mix(1.25,2.0,aS.x)', twig: '.30', fade: `smoothstep(${SWAP}.,${SWAP + 70}.,d)*(1.-smoothstep(${STANDS - 900}.,${STANDS}.,d))` });
     const x0 = Math.max(MID.x0 + 60, -STANDS), x1 = Math.min(MID.x0 + MID.n * MID.r - 60, W + STANDS), z0 = Math.max(MID.z0 + 60, -STANDS), z1 = Math.min(MID.z0 + MID.n * MID.r - 60, H + STANDS);
     for (let cz = z0; cz < z1; cz += C) for (let cx = x0; cx < x1; cx += C) {
       a.length = b.length = 0; const at = []; for (let z = cz; z < Math.min(z1, cz + C); z += S) for (let x = cx; x < Math.min(x1, cx + C); x += S) at.push(x, z);
       for (let i = at.length / 2 - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; for (const k of [0, 1]) [at[i * 2 + k], at[j * 2 + k]] = [at[j * 2 + k], at[i * 2 + k]]; }
       for (let i = 0; i < at.length; i += 2) {
         const x = at[i] + rnd() * S, z = at[i + 1] + rnd() * S, r = rnd(), o = Math.max(-x, x - W, -z, z - H); if (o < 4 || o > STANDS || !w.seen(x, z)) continue; const v = w.coverAt(x, z); if (v < .30 + .08 * r) continue;
-        const y = w.farH(x, z), kind = v > .82 - .1 * r ? 0 : v > .60 - .08 * r ? 128 : 255; a.push(x, y - 1.2, z, (kind ? 18 : 16) * (.86 + .30 * r) * (1 - .36 * smooth(880, 1120, y))); b.push(kind, 200, 255 * clamp(w.toneAt(x, z), .35, .85)); }
+        const y = w.farH(x, z), kind = v > .82 - .1 * r ? 0 : v > .60 - .08 * r ? 128 : 255; a.push(x, y - 1.2, z, (kind ? 18 : 16) * (kind ? .68 + .62 * rnd() : .80 + .42 * rnd()) * (1 - .36 * smooth(880, 1120, y))); if (kind) a[a.length - 3] -= 4.5 * rnd(); b.push(kind, kind ? 110 : 200, 255 * clamp(w.toneAt(x, z) + .24 * (rnd() - .5), .30, .88), this.graze(x, z)); }
       if (a.length) this.patch(this.standMat, new Float32Array(a), new Uint8Array(b), q => 1500 + 1500 * q, 2, SWAP, STANDS);
     }
   }

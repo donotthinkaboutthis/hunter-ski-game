@@ -38,8 +38,6 @@ ndvi=(nir-red)/np.maximum(nir+red,1); print('ndvi pct',np.percentile(ndvi,[5,25,
 ndv=nd.zoom(ndvi,10,order=1)
 far=np.stack([band(n,b,(2048,2048)) for n in ('B04','B03','B02')],-1); print('far pct',np.percentile(far.reshape(-1,3),[1,10,50,90,99],axis=0))
 np.save(W0+'sat/far.npy',far)
-f=np.clip((far-1000)/10000,0,1) if np.percentile(far,1)>900 else np.clip(far/10000,0,1)
-save('far_color.jpg',np.uint8(np.clip(f,0,1)**(1/2.2)*255),quality=86)
 # ---- distant heights, 40 km square
 h=[np.frombuffer(open(W0+f'far/N42W0{n}.hgt','rb').read(),'>i2').reshape(3601,3601).astype(np.float32) for n in (75,74)]
 hh=np.concatenate([h[0][:,:-1],h[1]],1)
