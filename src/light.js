@@ -1,31 +1,35 @@
 // Light, air and shadow shared by every material. Sun, ambient, aerial haze and the film curve follow
 // Shaders.metal in Downhill by Ethan (MIT, see THIRD_PARTY.md).
 import * as THREE from '../vendor/three.module.js';
-import { SUN, MID } from './world.js';
+import { M, SUN, MID, W, H } from './world.js';
 
 export const U = { // uniforms shared by reference between all materials
-  uSun: { value: SUN }, uTime: { value: 0 }, uSunMap: { value: null }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector3() },
+  uSun: { value: SUN }, uL: { value: Array.from({ length: 18 }, () => new THREE.Vector3()) }, uTime: { value: 0 }, uSunMap: { value: null }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector3() },
   uSlope: { value: null }, uMask: { value: null }, uLane: { value: null }, uGrain: { value: null }, uHeight: { value: null }, uFarHeight: { value: null }, uMidHeight: { value: null }, uMid: { value: null }, uTone: { value: null }, uFarHills: { value: null },
-  uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() },
+  uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() }, uLamp: { value: null }, uGust: { value: 0 },
 };
+// the light of the hour and the weather, filled in by hours.js. K holds switches and amounts
+export const LIGHT = 'uniform vec3 uL[18];\n' + ['SUNC', 'AMB0', 'AMB1', 'BNC0', 'BNC1', 'TOP', 'AIR', 'MIST', 'SKY0', 'SKY1', 'LOW', 'CLOUD', 'FOG'].map((n, i) => `#define ${n} uL[${i}]\n`).join('') + ['DECK', 'FOGD', 'MISTK', 'DIRECT', 'NIGHT', 'LAMPK', 'FRESH', 'WIND', 'CLEAR', 'GLOW', 'WARM', 'PIXK'].map((n, i) => `#define ${n} uL[${13 + (i / 3 | 0)}].${'xyz'[i % 3]}\n`).join('');
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform vec3 uSun, uFocus; uniform float uTime, uPix; uniform sampler2D uSunMap, uMask, uTone; uniform sampler2DShadow uShadow, uBase; uniform mat4 uShadowM, uBaseM;
+${LIGHT}uniform vec3 uSun, uFocus; uniform float uTime, uPix; uniform sampler2D uSunMap, uMask, uTone, uLamp; uniform sampler2DShadow uShadow, uBase; uniform mat4 uShadowM, uBaseM;
 #define sat(x) clamp(x,0.,1.)
-const vec3 SUNC=vec3(4.05,3.42,2.70), SNOWA=vec3(.905,.935,.965); const float TAU=6.2831853;
+const vec3 SNOWA=vec3(.905,.935,.965); const float TAU=6.2831853;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 skyAmb(vec3 n){ return mix(vec3(.42,.47,.56),vec3(.385,.495,.700),.5+.5*n.y); }
-vec3 snowAmb(vec3 n,float lit){ float u=.5+.5*n.y; vec3 lo=mix(vec3(.42,.50,.66),vec3(1.34,1.24,1.14),lit); return mix(lo,vec3(.325,.475,.765),smoothstep(0.,1.,u)*.75+.25*u); }
+vec3 skyAmb(vec3 n){ return mix(AMB0,AMB1,.5+.5*n.y); }
+vec3 snowAmb(vec3 n,float lit){ float u=.5+.5*n.y; vec3 lo=mix(BNC0,BNC1,lit); return mix(lo,TOP,smoothstep(0.,1.,u)*.75+.25*u); }
 vec3 air(vec3 c,vec3 o,vec3 d,float t){
-  vec3 T=exp(-t*vec3(2.3,3.3,5.2)*1e-5); float mu=max(dot(d,uSun),0.);
-  c=c*T+(vec3(.41,.58,.88)+SUNC*(.03*mu*mu+.10*pow(mu,14.)))*(1.-T);
-  float k=clamp(d.y*t/140.,-14.,14.), f=abs(k)<1e-3?1.:(1.-exp(-k))/k, pt=1.1e-4*exp(-(o.y-470.)/140.)*t*f*smoothstep(150.,900.,t);
-  return mix(c,vec3(.47,.60,.84)+SUNC*(.02+.08*mu*mu*mu*mu),1.-exp(-pt)); }
+  vec3 T=exp(-t*CLEAR*vec3(2.3,3.3,5.2)*1e-5); float mu=max(dot(d,uSun),0.);
+  c=c*T+(AIR+SUNC*(.03*mu*mu+.10*pow(mu,14.)))*(1.-T);
+  float k=clamp(d.y*t/140.,-14.,14.), f=abs(k)<1e-3?1.:(1.-exp(-k))/k, pt=1.1e-4*MISTK*exp(-(o.y-${M.mist}.)/140.)*t*f*smoothstep(150.,900.,t);
+  c=mix(c,MIST+SUNC*(.02+.08*mu*mu*mu*mu),1.-exp(-pt)); if(FOGD>0.) c=mix(c,FOG+SUNC*(.05+.40*pow(mu,6.)),1.-exp(-t*FOGD)); return c; }
+// the floods on their poles: r how bright, gb where the light comes from
+vec3 lamps(vec3 P,vec3 N,float up){ if(LAMPK<=0.) return vec3(0.); vec4 l=texture(uLamp,P.xz/vec2(${W}.,${H}.)); vec2 d=(l.gb-.5)*2.; vec3 L=normalize(vec3(d.x,.75,d.y)); return vec3(1.,.93,.84)*LAMPK*l.r*l.r*(.18+.82*max(0.,dot(N,L)))*exp(-max(0.,up-7.)*.35); }
 // inside the survey the laser-scanned canopy shades the snow, outside only one hill shades the next
 float hillSun(vec2 p){ return textureLod(uTone,(p-vec2(${MID.x0}.,${MID.z0}.))/${MID.n * MID.r}.,0.).g; }
-float rim(vec2 p){ return min(min(p.x,3000.-p.x),min(p.y,2400.-p.y)); }
-float bakedSun(vec2 p){ float e=rim(p); return e>=40.?texture(uSunMap,p/vec2(3000.,2400.)).r:mix(.75*hillSun(p),textureLod(uSunMap,p/vec2(3000.,2400.),0.).r,smoothstep(0.,40.,e)); }
-float bakedWide(vec2 p){ float e=rim(p), a=textureLod(uSunMap,p/vec2(3000.,2400.),5.).r; return e>=60.?a:mix(.5*hillSun(p),a,smoothstep(0.,60.,e)); }
+float rim(vec2 p){ return min(min(p.x,${W}.-p.x),min(p.y,${H}.-p.y)); }
+float bakedSun(vec2 p){ float e=rim(p); return e>=40.?texture(uSunMap,p/vec2(${W}.,${H}.)).r:mix(.75*hillSun(p),textureLod(uSunMap,p/vec2(${W}.,${H}.),0.).r,smoothstep(0.,40.,e)); }
+float bakedWide(vec2 p){ float e=rim(p), a=textureLod(uSunMap,p/vec2(${W}.,${H}.),5.).r; return e>=60.?a:mix(.5*hillSun(p),a,smoothstep(0.,60.,e)); }
 float liveShadow(vec3 P,float bias){
   vec4 s=uShadowM*vec4(P,1.); vec3 c=s.xyz*.5+.5; c.z-=bias; float r=0.; const float e=1./2048.;
   float a=TAU*h21(gl_FragCoord.xy); mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a))*e*1.1;
@@ -45,7 +49,7 @@ vec3 sunShade(vec3 N,vec3 alb,vec3 rd,float wrap,float snow,float spec,float glo
   return c*SUNC; }
 `;
 export const SKYF = /* glsl */`
-vec3 skyBase(vec3 d){ float y=max(d.y,0.), mu=max(dot(d,uSun),0.); vec3 c=mix(vec3(.50,.70,.97),vec3(.062,.185,.55),1.-exp(-y*3.5));
+vec3 skyBase(vec3 d){ float y=max(d.y,0.), mu=max(dot(d,uSun),0.); vec3 c=mix(SKY0,SKY1,1.-exp(-y*3.5));
   float m2=mu*mu,m8=m2*m2*m2*m2; return c+SUNC*(.055*m8+.13*pow(mu,45.)+.50*pow(mu,420.)+3.4*pow(mu,3600.)); }`;
 
 export function material(o) {
@@ -72,10 +76,12 @@ export class Shadow {
   }
 }
 
-// the lodges and the snow round them, drawn once: x0..x1, z0..z1 seen from the sun
-export function baseShadow(r, scene, x0, x1, z0, z1, y0, y1) {
-  const w = 4096, h = 1536, rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; rt.depthTexture = d;
+// the lodges and the snow round them, drawn once for each place of the sun: x0..x1, z0..z1 seen from the sun
+let base = null;
+export function baseShadow(r, scene) {
+  const [x0, x1, z0, z1, y0, y1] = M.base, w = 4096, h = 1536;
+  if (!base) { base = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; base.depthTexture = d; }
   // turn the view about the sun so that the long side of the strip runs along the map
-  const z = SUN.clone(), x = new THREE.Vector3(1, 0, 0).addScaledVector(z, -z.x).normalize(), y = z.clone().cross(x), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const a of [x0, x1]) for (const b of [y0, y1]) for (const c of [z0, z1]) [x, y, z].forEach((q, i) => { const v = q.x * a + q.y * b + q.z * c; lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
-  const c = new THREE.OrthographicCamera(lo[0], hi[0], hi[1], lo[1], 0, hi[2] - lo[2] + 40); c.matrixAutoUpdate = false; c.matrix.makeBasis(x, y, z).setPosition(z.clone().multiplyScalar(hi[2] + 20)); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.updateProjectionMatrix(); r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(scene, c); r.setRenderTarget(null); U.uBase.value = d; U.uBaseM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+  const z = SUN.clone(), x = new THREE.Vector3(...(M.baseAxis ?? [1, 0, 0])); x.addScaledVector(z, -z.dot(x)).normalize(); const y = z.clone().cross(x), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const a of [x0, x1]) for (const b of [y0, y1]) for (const c of [z0, z1]) [x, y, z].forEach((q, i) => { const v = q.x * a + q.y * b + q.z * c; lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
+  const c = new THREE.OrthographicCamera(lo[0], hi[0], hi[1], lo[1], 0, hi[2] - lo[2] + 40); c.matrixAutoUpdate = false; c.matrix.makeBasis(x, y, z).setPosition(z.clone().multiplyScalar(hi[2] + 20)); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.updateProjectionMatrix(); r.setRenderTarget(base); r.setClearColor(0, 1); r.clear(); r.render(scene, c); r.setRenderTarget(null); U.uBase.value = base.depthTexture; U.uBaseM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
 }

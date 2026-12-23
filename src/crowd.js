@@ -1,10 +1,10 @@
 // Other people: riders spread over every trail, busiest on the greens and quietest on the blacks, plus the ones on the lifts, in line and by the lodge.
 import * as THREE from '../vendor/three.module.js';
 import { Figure, V } from './rider.js';
-import { clamp, lerp, smooth, H, W } from './world.js';
+import { M, clamp, lerp, smooth, H, W } from './world.js';
 
 const PI = Math.PI, wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
-const PER_KM = { easy: 48, intermediate: 22, advanced: 9, expert: 4 }; // riders on each kilometre of trail
+const PER_KM = M.busy; // riders on each kilometre of trail
 const JACKETS = [['#c4431a', '#20242b'], ['#1c5d99', '#0e2740'], ['#6f8c33', '#2b3716'], ['#97254b', '#3b0d20'], ['#d8a51e', '#33302a'], ['#3b3f46', '#14161a'], ['#2c7a72', '#123431'], ['#b9b4a8', '#4a453c'], ['#5b3f8c', '#241a3b'], ['#8d2323', '#1b1c20'], ['#27425f', '#c98a1b'], ['#18191d', '#3b3f46'], ['#a5531f', '#2a211b'], ['#3f6c8f', '#d9d6cc'], ['#54606b', '#a33a1f'], ['#cfd4d6', '#27425f']];
 const PANTS = ['#1b1d22', '#23262d', '#4c453a', '#2b3a55', '#6d6a60', '#1f2a24', '#3a2b24', '#15161a', '#70706c', '#46302a'], HATS = ['#17181c', '#8a2b1d', '#2f4b5e', '#b9b4a8', '#3c4a2c', '#c08a1c', '#55585e'], SKIN = ['#d9a68a', '#c98f6f', '#a86f4d', '#7d4e34', '#5a3826', '#e2b79c'], DECKS = [['#1f6f8b', '#e9e4d4'], ['#c2461f', '#16181c'], ['#17181c', '#c9a227'], ['#e6e2d6', '#2b3a55'], ['#3c5a3a', '#d8c9a2'], ['#5b3f8c', '#e8e2ea'], ['#8d2323', '#e9e4d4'], ['#26343f', '#7fa7b5']];
 export const LOOKS = { // what the player wears
@@ -59,8 +59,8 @@ export class Crowd {
     if (o.bare) a.fig.stroll(r, this.rnd()); else a.fig.pose(r, o.y ? { height: () => o.y } : this.w, 1); this.p.write(a, a.fig.B, a.x, a.y, a.z); this.still.push(a); return a;
   }
   gather() { // lift lines, and friends talking in front of the lodge
-    const R = () => this.rnd() - .5; for (const l of this.lines) { const [x, y, z, yaw] = l.foot; if (x < 2300 || z > 1320) continue; const n = l.fast ? 20 : 9; for (let i = 0; i < n; i++) { const c = i % 4 - 1.5, b = 6.5 + (i / 4 | 0) * 2.25 + R() * .4, s = c * 1.15 + R() * .2, px = x - Math.sin(yaw) * b + Math.cos(yaw) * s, pz = z - Math.cos(yaw) * b - Math.sin(yaw) * s; if (px < W - 20 && this.w.posts.every(p => Math.hypot(p[0] - px, p[1] - pz) > p[2] + .5)) this.stand(px, pz, yaw + R() * .25, { kind: this.rnd() < .7 ? 'ski' : 'board' }); } }
-    for (const [x, z, n] of [[2494, 1218, 3], [2508, 1229, 2], [2520, 1224, 4], [2536, 1238, 2], [2547, 1231, 3], [2561, 1245, 3], [2576, 1240, 2], [2589, 1252, 4], [2440, 1206, 2], [2475, 1226, 3], [2604, 1262, 2], [2640, 1236, 3]]) { const a0 = this.rnd() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / Math.max(3, n) + R() * .3, d = .75 + this.rnd() * .25, bare = this.rnd() < .62; this.stand(x + Math.sin(a) * d * (bare ? 1 : 1.5), z + Math.cos(a) * d * (bare ? 1 : 1.5), a + PI + R() * .5, bare ? { bare: true, kind: 'ski' } : { kind: 'ski' }); } }
+    const R = () => this.rnd() - .5; for (const l of this.lines) { const [x, y, z, yaw] = l.foot; if (!M.lines(x, z)) continue; const n = l.fast ? 20 : 9; for (let i = 0; i < n; i++) { const c = i % 4 - 1.5, b = 6.5 + (i / 4 | 0) * 2.25 + R() * .4, s = c * 1.15 + R() * .2, px = x - Math.sin(yaw) * b + Math.cos(yaw) * s, pz = z - Math.cos(yaw) * b - Math.sin(yaw) * s; if (px < W - 20 && this.w.posts.every(p => Math.hypot(p[0] - px, p[1] - pz) > p[2] + .5)) this.stand(px, pz, yaw + R() * .25, { kind: this.rnd() < .7 ? 'ski' : 'board' }); } }
+    for (const [x, z, n] of M.friends) { const a0 = this.rnd() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / Math.max(3, n) + R() * .3, d = .75 + this.rnd() * .25, bare = this.rnd() < .62; this.stand(x + Math.sin(a) * d * (bare ? 1 : 1.5), z + Math.cos(a) * d * (bare ? 1 : 1.5), a + PI + R() * .5, bare ? { bare: true, kind: 'ski' } : { kind: 'ski' }); } }
   }
   sitters() { this.pool = []; for (let i = 0; i < 26; i++) { const kind = i % 3 === 2 ? 'board' : 'ski', a = { fig: new Figure(kind, i % 2 > 0) }; this.p.add(a, this.look(kind)); a.fig.seat(this.rnd()); this.p.write(a, a.fig.B, 0, 0, 0); this.pool.push(a); } }
   riders() { // about two chairs in three carry somebody uphill

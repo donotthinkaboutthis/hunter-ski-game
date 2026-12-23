@@ -14,12 +14,19 @@ export class Sky {
         vec2 w=vec2(gn(p*.7,71.),gn(p*.7,72.)); p+=.32*w; float body=gn(p*vec2(.55,1.1),73.)+.35*gn(p*vec2(1.3,2.9),74.),f=0.,a=.5,sx=1.1,sy=6.5;
         for(int o=0;o<7;o++){ f+=a*gn(vec2(p.x*sx+.4*w.y*sy,p.y*sy),75.+float(o)); a*=.60; sx*=2.; sy*=2.1; }
         float n=0.,b=.55; vec2 q=vec2(az*7.,y*62.); for(int o=0;o<6;o++){ n+=b*gn(q,180.+float(o)); b*=.55; q*=2.05; }
+        vec2 s=p*.62; float deck=.5+.34*gn(s+.5*w,31.)+.20*gn(s*2.2,32.)+.12*gn(s*4.6,33.)+.07*gn(s*9.7,34.); // a closed layer of cloud, seen from below
         float ci=smoothstep(-.05,.95,body+1.05*f)*smoothstep(0.,.09,y), bank=smoothstep(.02,.42,n+.12-abs(y-.045)*9.)*smoothstep(.003,.02,y);
-        outC=vec4(max(.70*ci,.70*bank),sat(mix(.55+.7*f,.50+1.3*n,bank)),0.,1.); }` });
+        outC=vec4(max(.70*ci,.70*bank),sat(mix(.55+.7*f,.50+1.3*n,bank)),sat(deck),1.); }` });
     const s = new THREE.Scene(); s.add(new THREE.Mesh(quad(), m)); r.setRenderTarget(rt); r.render(s, new THREE.Camera()); r.setRenderTarget(null); U.uSky.value = rt.texture;
     this.mesh = new THREE.Mesh(quad(), material({ depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { uInv: { value: new THREE.Matrix4() } }, vert: 'uniform mat4 uInv; out vec3 vD; void main(){ vec4 p=uInv*vec4(position.xy,1.,1.); vD=p.xyz/p.w-cameraPosition; gl_Position=vec4(position.xy,1.,1.); }',
-      frag: SKYF + /* glsl */`in vec3 vD; uniform sampler2D uSky; void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); if(d.y>.002){ float az=atan(d.x,d.z)/TAU+.5+uTime*.00012; vec2 uv=vec2(az,sqrt(d.y)); vec2 dx=vec2(dFdx(sqrt(max(d.y,0.))),0.); vec2 k=textureLod(uSky,uv,0.).xy; float mu=max(dot(d,uSun),0.); c=mix(c,vec3(.80,.90,1.06)*(.72+.62*k.y)+SUNC*(.10*pow(mu,6.)+.40*pow(mu,48.)),k.x); }
-        c=mix(vec3(.55,.68,.90)+SUNC*.05*pow(max(dot(d,uSun),0.),4.),c,smoothstep(-.02,.10,d.y)); outC=vec4(c,1.); }` }));
+      frag: SKYF + /* glsl */`in vec3 vD; uniform sampler2D uSky; float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+        vec3 stars(vec3 d){ vec3 s=vec3(0.); for(int k=0;k<2;k++){ vec3 q=d*(k==0?150.:310.), i=floor(q), f=fract(q)-.5; float h=h31(i); f-=(vec3(h31(i+7.),h31(i+13.),h31(i+29.))-.5)*.5; float b=smoothstep(k==0?.990:.985,1.,h); s+=mix(vec3(1.,.86,.70),vec3(.75,.86,1.1),h31(i+3.))*b*b*smoothstep(.17,.02,length(f))*(k==0?1.:.45); } return s; }
+        void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); float hz=dot(normalize(d.xz+1e-5),normalize(uSun.xz)), y0=max(d.y,0.); vec3 sun1=normalize(SUNC);
+        // a low sun: gold and rose along the horizon below it, a pink belt over the blue shadow of the earth on the other side
+        if(GLOW>0.){ c=mix(c,sun1*1.55,GLOW*.55*pow(sat(.5+.5*hz),3.)*exp(-y0*7.)); c=mix(c,vec3(.80,.50,.58),GLOW*.50*smoothstep(.2,-.7,hz)*exp(-pow((y0-.17)/.085,2.))); c=mix(c,vec3(.30,.38,.58),GLOW*.55*smoothstep(.1,-.7,hz)*smoothstep(.10,.02,y0)); }
+        if(NIGHT>0.){ c+=stars(normalize(vec3(d.x+uTime*2e-5,d.y,d.z)))*smoothstep(.0,.35,d.y)*(1.-DECK)*1.1; c+=vec3(1.5,1.55,1.6)*smoothstep(.99993,.99996,dot(d,uSun))*(1.-DECK); }
+        if(d.y>.002){ float az=atan(d.x,d.z)/TAU+.5+uTime*.00012; vec2 uv=vec2(az,sqrt(d.y)); vec2 dx=vec2(dFdx(sqrt(max(d.y,0.))),0.); vec3 k=textureLod(uSky,uv,0.).xyz; float mu=max(dot(d,uSun),0.); c=mix(c,CLOUD*(.72+.62*k.y)+SUNC*(.10*pow(mu,6.)+.40*pow(mu,48.)),k.x*(1.-DECK)); c=mix(c,CLOUD*(.62+.62*k.z)*(1.+.25*d.y)+SUNC*2.*pow(mu,5.),DECK*smoothstep(.0,.10,d.y)); }
+        c=mix(LOW+SUNC*.05*pow(max(dot(d,uSun),0.),4.),c,smoothstep(-.02,.10,d.y)); if(FOGD>0.) c=mix(c,FOG+SUNC*(.05+.40*pow(max(dot(d,uSun),0.),6.)),1.-exp(-FOGD*min(6000.,240./max(d.y,.02)))); outC=vec4(c,1.); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 50;
   }
   update(cam) { this.mesh.material.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); }
@@ -48,9 +55,9 @@ export class Film {
     this.hdr = R(w, h, { depthBuffer: true, samples }); this.d1 = R(w / 2, h / 2); this.d2 = R(w / 4, h / 4); this.b1 = R(w / 8, h / 8); this.t1 = R(w / 8, h / 8); this.b2 = R(w / 32, h / 32); this.t2 = R(w / 32, h / 32);
   }
   pass(m, dst, src, x, y) { if (src) { m.uniforms.A.value = src.texture; m.uniforms.px.value.set(x / src.width, y / src.height); } this.mesh.material = m; this.r.setRenderTarget(dst); this.r.render(this.scene, this.cam); }
-  finish(cam, speed, time, fade, occluded) {
+  finish(cam, speed, time, fade, occluded, ev = 1) {
     const { down, blur, final } = this; this.pass(down, this.d1, this.hdr, .5, .5); this.pass(down, this.d2, this.d1, .5, .5); this.pass(down, this.b1, this.d2, .5, .5); this.pass(blur, this.t1, this.b1, 1, 0); this.pass(blur, this.b1, this.t1, 0, 1); this.pass(down, this.b2, this.b1, 1, 1); this.pass(blur, this.t2, this.b2, 1, 0); this.pass(blur, this.b2, this.t2, 0, 1);
-    const f = final.uniforms, s = SUN.clone().multiplyScalar(1e4).add(cam.position).project(cam); f.H.value = this.hdr.texture; f.B1.value = this.b1.texture; f.B2.value = this.b2.texture; f.uF.value.set(.335, speed, time * 61 % 97, fade); f.uAsp.value = this.w / this.h;
+    const f = final.uniforms, s = SUN.clone().multiplyScalar(1e4).add(cam.position).project(cam); f.H.value = this.hdr.texture; f.B1.value = this.b1.texture; f.B2.value = this.b2.texture; f.uF.value.set(.335 * ev, speed, time * 61 % 97, fade); f.uAsp.value = this.w / this.h;
     f.uS.value.set(s.x, s.y, s.z < 1 && Math.abs(s.x) < 1.3 && Math.abs(s.y) < 1.3 ? occluded : 0); this.pass(final, null);
   }
 }

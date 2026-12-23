@@ -1,6 +1,6 @@
 // The base area as it stands. Roof lines and floor heights are measured from the laser scan (metres above the sea),
 // materials and window layouts are modelled by eye from photographs of the real buildings.
-import { Plan, MAT, SNOW, lin } from './build.js';
+import { Plan, MAT, SNOW, lin } from '../../src/build.js';
 
 const { stone: STONE, lap: LAP, panel: PANEL, bare: BARE, block: BLOCK } = MAT, lerp = (a, b, t) => a + (b - a) * t;
 const BROWN = lin('#4a2f20'), CREAM = lin('#d9d0b4'), WOOD = lin('#8a5a37'), FASCIA = lin('#553c2e'), FIELD = lin('#6f5b45'), IRON = lin('#1d3a33'), STEEL = lin('#8d949b');
@@ -126,7 +126,7 @@ function mountainClub(B) { // Kaatskill Mountain Club: four floors of rust red c
 }
 
 // rows of slopeside condos: brown boards, steep roofs, a gable and a chimney to each unit
-export function row(B, b, w, col, ROOF) {
+function row(B, b, w, col, ROOF) {
   const p = b.p; let bi = 0, bl = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length], L = Math.hypot(r[0] - q[0], r[1] - q[1]); if (L > bl) { bl = L; bi = i; } }); let q0 = p[bi], q1 = p[(bi + 1) % p.length]; const A = new Plan(B, q0, q1); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [x, z] of p) { const dx = x - A.o[0], dz = z - A.o[1], s = dx * A.x + dz * A.z, t = -dx * A.z + dz * A.x; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
   let lo = 1e9; for (const [x, z] of p) lo = Math.min(lo, w.height(x, z)); const L = a1 - a0, n = Math.max(2, Math.round(L / 9.4)), u = L / n, TR = lin('#b9a88f'), m = (b0 + b1) / 2, W = b1 - b0, rise = Math.min(4.2, W * .30), sn = { ov: .6, end: .6, th: .3 };
   let base = 0; for (const [x, z] of p) base += w.height(x, z) / p.length; const r = base + b.h - .2, e = r - rise; A.gable('s', a0, a1, b0, b1, e, r, ROOF, { ...sn, m }); for (const F of [A.face(a0, b1, a1, b1), A.face(a1, b0, a0, b0)]) { F.panel(0, L, lo - 1, e, col, PANEL, 0, e + .2); for (let i = 0; i < n; i++) { const x = i * u, c = x + u / 2, y1 = e - 2.6, y0 = y1 - 2.9; for (const d of [-u * .28, u * .28]) for (const y of [y1, y0]) if (y > lo + .2) F.glass(c + d - .85, y + .7, 1.7, 1.45, 2, 1, TR); if (y1 > lo + .5) { F.glass(c - .9, y1 + .05, 1.8, 2.05, 2, 1, TR); F.balcony(c - 1.8, 3.6, y1, 1.4, lin('#6e4128')); } if (y0 > lo - .4) F.panel(c - .55, c + .55, y0, y0 + 2.1, lin('#7c2f22'), BARE, .05); } }
@@ -136,5 +136,6 @@ export function row(B, b, w, col, ROOF) {
 // builds the hand made ones and tells the caller which footprints they stand on
 export function lodges(at) {
   baseLodge(at(2540, 1206)); learningCenter(at(2673, 1200)); mountainClub(at(2118, 1200));
-  return b => b.n === 'Base Lodge' || b.n === 'Learning Center' || b.h === 20;
+  const brown = lin('#5d3826'), roof = lin('#5b534c');
+  return { made: b => b.n === 'Base Lodge' || b.n === 'Learning Center' || b.h === 20, row: (B, b, w, x, z, n) => x > 2160 && x < 2360 && z > 1120 && z < 1240 && n > 9 && (row(B, b, w, brown, roof), true) };
 }
