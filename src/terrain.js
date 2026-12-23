@@ -1,0 +1,123 @@
+// Snow: a clipmap of nested grids that follows the skier. The vertex shader reads the same B-spline the physics rides on.
+import * as THREE from '../vendor/three.module.js';
+import { material, U } from './light.js';
+import { FAR } from './world.js';
+
+export const HEIGHT = /* glsl */`
+uniform sampler2D uHeight, uFarHeight, uMask;
+float bs(sampler2D T,vec2 p,ivec2 n){ vec2 i=floor(p),f=p-i; ivec2 b=ivec2(i); vec4 a,c; vec2 g=1.-f;
+  a.x=g.x*g.x*g.x/6.; a.y=(3.*f.x*f.x*f.x-6.*f.x*f.x+4.)/6.; a.w=f.x*f.x*f.x/6.; a.z=1.-a.x-a.y-a.w; c.x=g.y*g.y*g.y/6.; c.y=(3.*f.y*f.y*f.y-6.*f.y*f.y+4.)/6.; c.w=f.y*f.y*f.y/6.; c.z=1.-c.x-c.y-c.w;
+  float s=0.; for(int j=0;j<4;j++) for(int k=0;k<4;k++) s+=a[k]*c[j]*texelFetch(T,clamp(b+ivec2(k-1,j-1),ivec2(0),n-1),0).r; return s; }
+float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
+float farH(vec2 p){ vec2 u=clamp((p-vec2(${FAR.x0}.,${FAR.z0}.))/${FAR.size}.*${FAR.n}.-.5,vec2(0.),vec2(${FAR.n - 1}.-.001)); ivec2 i=ivec2(u); vec2 f=u-vec2(i);
+  return mix(mix(texelFetch(uFarHeight,i,0).r,texelFetch(uFarHeight,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uFarHeight,i+ivec2(0,1),0).r,texelFetch(uFarHeight,i+ivec2(1,1),0).r,f.x),f.y); }
+float groundH(vec2 p,float cell){ float m=min(min(p.x,p.y),min(3000.-p.x,2400.-p.y)); if(m<8.) return farH(p);
+  float h=cell>7.?texelFetch(uHeight,clamp(ivec2(p*.5),ivec2(0),ivec2(1499,1199)),0).r:bs(uHeight,p*.5-.5,ivec2(1500,1200));
+  if(m<70.) return mix(farH(p),h,smoothstep(8.,70.,m));
+  if(cell<1.5) h+=textureLod(uMask,p/vec2(3000.,2400.),0.).b*mogulShape(p); return h; }`;
+
+const N = 96, LEVELS = 11, C0 = .22;
+export class Terrain {
+  constructor() {
+    const geo = hole => { const g = new THREE.BufferGeometry(), p = [], ix = [], s = 2 * N + 1; for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) p.push(i, 0, j);
+      const q = N / 2 - 1; for (let j = 0; j < 2 * N; j++) for (let i = 0; i < 2 * N; i++) { const a = i - N, b = j - N; if (hole && a >= -q && a < q && b >= -q && b < q) continue; const k = j * s + i; (i + j) & 1 ? ix.push(k, k + s, k + 1, k + 1, k + s, k + s + 1) : ix.push(k, k + s, k + s + 1, k, k + s + 1, k + 1); }
+      g.setAttribute('position', new THREE.Int16BufferAttribute(p, 3)); g.setIndex(ix); return g; };
+    const full = geo(false), ring = geo(true); this.group = new THREE.Group(); this.lv = [];
+    for (let l = 0; l < LEVELS; l++) {
+      const cell = C0 * 2 ** l, m = material({ vert: VERT, frag: FRAG, uniforms: { uCell: { value: cell }, uOrg: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } } });
+      const o = new THREE.Mesh(l ? ring : full, m); o.frustumCulled = false; o.renderOrder = 2 + l; this.group.add(o); this.lv.push({ cell, m });
+    }
+  }
+  update(p) { for (const l of this.lv) { const s = l.cell * 2; l.m.uniforms.uOrg.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); l.m.uniforms.uEye.value.set(p.x, p.z); } }
+}
+const VERT = HEIGHT + /* glsl */`
+uniform float uCell; uniform vec2 uOrg, uEye; out vec3 vP;
+void main(){ vec2 g=position.xz, p=uOrg+g*uCell; vec2 q=abs(p-uEye)/(uCell*${N}.); float k=smoothstep(.72,.93,max(q.x,q.y));
+  vec2 odd=mod(abs(g),2.); vec2 pe=p-odd*uCell*sign(g+.001); // slide odd vertices on to the coarser grid at the rim
+  float h=groundH(p,uCell); if(k>0.){ h=mix(h,groundH(pe,uCell*2.),k); p=mix(p,pe,k); }
+  vP=vec3(p.x,h,p.y); vec4 v=viewMatrix*vec4(vP,1.); gl_Position=projectionMatrix*v; }`;
+
+const FRAG = /* glsl */`
+in vec3 vP; uniform sampler2D uSlope, uFarSlope, uLane, uGrain, uFarColor, uTrack; uniform vec4 uTrackC;
+float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
+vec4 gr(vec2 u){ vec4 c=texture(uGrain,u); return vec4((c.xy-.5)*.9,c.zw*2.-1.); }
+float ow(float l,float w){ return 1.-smoothstep(.25*l,.7*l,w); }
+// ice facets: world-anchored cells sized to the pixel, two octaves cross-faded
+float glitter(vec3 P,vec3 N,vec3 Hv,float fp){ float lv=log2(max(fp,.0016)/.0016),l0=floor(lv),f=lv-l0,s=0.;
+  for(int k=0;k<2;k++){ float c=.0040*exp2(l0+float(k)); vec2 cell=mod(P.xz,64.)/c, i=floor(cell), u=fract(cell)-.5; float a=h21(i+l0*17.+float(k)*5.)*TAU, r=.85*sqrt(h21(i.yx*1.31+7.+l0));
+    s+=(k==0?1.-f:f)*(1.-smoothstep(.02,.25,dot(u,u)))*smoothstep(.9975,.9998,dot(normalize(N+r*vec3(cos(a),.25*sin(a*3.),sin(a))),Hv)); } return s; }
+float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.16; }
+void main(){
+  vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec2 p=vP.xz; float fp=t*uPix/max(.12,abs(rd.y)*.6+.4*.5);
+  float edge=min(min(p.x,p.y),min(3000.-p.x,2400.-p.y)), ins=smoothstep(8.,70.,edge); vec2 u=p/vec2(3000.,2400.), uf=(p-vec2(${FAR.x0}.,${FAR.z0}.))/${FAR.size}.;
+  vec3 sN=texture(uSlope,u).xyz, sF=texture(uFarSlope,uf).xyz, sl3=mix(sF,sN,ins); vec2 sl=sl3.xy; vec3 mk=ins>0.?texture(uMask,u).rgb:vec3(0.,.6,0.); mk*=ins; float groom=mk.r*(1.-mk.b), can=mk.g;
+  vec3 col; float near=1.-smoothstep(900.,2600.,t);
+  float vis=ins>0.?mix(.8,sunAt(vP+vec3(0.,.03,0.),.0006),ins):.8;
+  if(mk.b>.01&&fp<1.){ float e=max(.12,fp); float h0=mogulShape(p); sl+=mk.b*vec2(mogulShape(p+vec2(e,0.))-h0,mogulShape(p+vec2(0.,e))-h0)/e; }
+  vec2 w=vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y);
+  vec4 d1=gr(w/12.),d2=gr(vec2(.45*w.x+.893*w.y,-.893*w.x+.45*w.y)/43.+.37),d3=gr(w.yx/2.3+.11),d4=gr(w/171.+.7),d5=gr(w/.47+.3);
+  float g3=1.-smoothstep(.006,.03,fp), g5=1.-smoothstep(.0012,.005,fp), rough=mix(1.,.20,groom);
+  vec2 det=.95*d1.xy+.7*d4.xy+.8*d2.xy+.75*g3*d3.xy+.55*g5*d5.xy; float cav=sat(.55+.30*d1.z+.18*d2.z+.16*d3.z*g3);
+  // tracks cut by the skis
+  float ds=0.,dep=0.; vec2 ts=vec2(0.); float tv=1.-smoothstep(uTrackC.z*.80,uTrackC.z*.94,max(abs(p.x-uTrackC.x),abs(p.y-uTrackC.y)));
+  if(tv>0.&&fp<.30){ float e=max(.045,fp); float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b)*tv; dep=sat(-c0/.12)*tv; }
+  // corduroy left by the groomer, ribs running down the trail
+  float lane=texture(uLane,u).r, across=lane+.10*d2.z+.05*d1.z; vec2 lg=vec2(dFdx(lane),dFdy(lane)); float lw=length(lg); vec2 gx=vec2(texture(uLane,u+vec2(1./1500.,0.)).r-lane,texture(uLane,u+vec2(0.,1./1200.)).r-lane)*.5; gx/=max(length(gx),.2);
+  float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*(1.-ds)*ow(.085,lw)*worn, ph=across*TAU/.085;
+  float ps=abs(fract(lane/4.6)-.5)*4.6, seam=groom*(1.-ds)*(1.-smoothstep(.03,.12,ps))*ow(.3,lw);
+  sl+=det*rough*.62+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
+  vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
+  float steep=length(sl3.xy), scrape=groom*smoothstep(.10,.75,d2.w*.7+d4.w*.8+steep*1.1-.35)*(1.-.5*rib);
+  float loose=1.-groom*.75, glaze=sat(.55*scrape+.35*ds*(1.-loose));
+  vec3 alb=SNOWA*mix(vec3(1.),vec3(.90,.935,.98),smoothstep(-.2,.6,d1.w)*.7)*mix(vec3(.90,.94,.985),vec3(1.015),cav);
+  alb*=mix(vec3(1.),vec3(.80,.88,.95),glaze); alb*=1.-vec3(.12,.07,.02)*ds*(.5+.5*dep);
+  float lit=mix(.55,1.,cav), ao=clamp(1.-sl3.z*.0-can*.42,0.,1.)*clamp(1.+sl3.z*-.55,.62,1.12)*(1.-.40*dep)*mix(.84,1.04,cav);
+  // under the trees: litter, twigs and shade
+  float lit2=can*(1.-groom); float bits=smoothstep(.50,.86,d3.w*.6+d1.w*.6+.35*d5.w*g5)*lit2; alb=mix(alb,vec3(.13,.095,.065),bits*.55*near);
+  vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);
+  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.80,.89,1.)*1.08*ao;
+  if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
+  col=c;
+  // beyond the survey the winter satellite view takes over
+  float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); if(far>0.){ vec3 s=texture(uFarColor,uf).rgb; float br=dot(s,vec3(.33)); vec3 Nf=normalize(vec3(-sF.x*1.35,1.,-sF.y*1.35)); float rl=sat(dot(Nf,uSun))/.485;
+    float tr=1.-smoothstep(.22,.55,br); s*=mix(1.,.86+.28*d1.z*(1.-smoothstep(3.,14.,fp))+.22*d2.z*(1.-smoothstep(10.,40.,fp)),tr); s=mix(vec3(br),s,1.15); col=mix(col,s*(SUNC*.44*mix(1.,rl,.45)+vec3(.12,.18,.29)),far); }
+  outC=vec4(air(col,cameraPosition,rd,t),1.); }`;
+
+// Ski tracks live in a scrolling map that wraps round the skier. r depth, g thrown up edge, b scraped snow
+export class Tracks {
+  constructor() {
+    this.R = 41; this.N = 2048; this.rt = new THREE.WebGLRenderTarget(this.N, this.N, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    U.uTrack.value = this.rt.texture; U.uTrackC.value.z = this.R; this.q = []; this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); this.c = null; this.max = 600;
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.max * 18), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(this.max * 24), 4).setUsage(THREE.DynamicDrawUsage));
+    const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide,
+      vertexShader: 'in vec4 aV; out vec4 v; void main(){ v=aV; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: 'precision highp float; in vec4 v; layout(location=0) out vec4 o; void main(){ float x=abs(v.x); float in_=1.-smoothstep(v.w,v.w+.25,x); float lip=smoothstep(v.w,v.w+.18,x)*(1.-smoothstep(.72,1.,x)); o=vec4(in_*v.y,lip*v.y,in_*v.z,1.); }' });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.scene.add(this.mesh);
+  }
+  // a..b in metres; w half width; depth 0..1; scrape 0..1
+  add(ax, az, bx, bz, w, depth, scrape) { if (this.q.length < 90) this.q.push([ax, az, bx, bz, w, depth, scrape]); }
+  render(r, p) {
+    const S = 2 * this.R, px = S / this.N, cx = Math.round(p.x / 2) * 2, cz = Math.round(p.z / 2) * 2, old = r.getRenderTarget(), ac = r.autoClear; let dirty = false;
+    r.setRenderTarget(this.rt); r.autoClear = false; r.setClearColor(0, 0);
+    const wipe = (x0, x1, z0, z1) => { // clear a world rectangle, wrapped
+      const N = this.N, f = (a, b) => { let i = Math.round(a / px), j = Math.round(b / px), o = []; while (i < j) { const m = ((i % N) + N) % N, n = Math.min(j - i, N - m); o.push([m, n]); i += n; } return o; };
+      for (const [x, w] of f(x0, x1)) for (const [y, h] of f(z0, z1)) { this.rt.scissor.set(x, y, w, h); this.rt.scissorTest = true; r.setRenderTarget(this.rt); r.clear(true, false, false); } this.rt.scissorTest = false; r.setRenderTarget(this.rt); dirty = true; };
+    if (!this.c || Math.abs(cx - this.c[0]) >= S || Math.abs(cz - this.c[1]) >= S) { r.clear(true, false, false); dirty = true; }
+    else {
+      const [ox, oz] = this.c, R = this.R;
+      if (cx > ox) wipe(ox + R, cx + R, cz - R, cz + R); else if (cx < ox) wipe(cx - R, ox - R, cz - R, cz + R);
+      if (cz > oz) wipe(cx - R, cx + R, oz + R, cz + R); else if (cz < oz) wipe(cx - R, cx + R, cz - R, oz - R);
+    }
+    this.c = [cx, cz]; U.uTrackC.value.x = cx; U.uTrackC.value.y = cz;
+    const P = this.g.attributes.position, A = this.g.attributes.aV; let n = 0;
+    const put = (x, z, a, d, s, c) => { P.setXYZ(n, x, z, 0); A.setXYZW(n, a, d, s, c); n++; };
+    for (const [ax, az, bx, bz, w, d, s] of this.q) {
+      const L = Math.hypot(bx - ax, bz - az); if (L < 1e-4) continue; const e = w * 2.1, nx = -(bz - az) / L * e, nz = (bx - ax) / L * e, ex = (bx - ax) / L * .03, ez = (bz - az) / L * .03;
+      const X = v => (v / S - Math.floor(ax / S)) * 2 - 1, Z = v => (v / S - Math.floor(az / S)) * 2 - 1, c = [[X(ax - ex + nx), Z(az - ez + nz), 1], [X(ax - ex - nx), Z(az - ez - nz), -1], [X(bx + ex + nx), Z(bz + ez + nz), 1], [X(bx + ex - nx), Z(bz + ez - nz), -1]];
+      const lo = Math.min(...c.map(q => q[0])), hi = Math.max(...c.map(q => q[0])), lz = Math.min(...c.map(q => q[1])), hz = Math.max(...c.map(q => q[1]));
+      for (const ox of lo < -1 ? [0, 2] : hi > 1 ? [0, -2] : [0]) for (const oz of lz < -1 ? [0, 2] : hz > 1 ? [0, -2] : [0]) if (n < this.max * 6 - 6) for (const i of [0, 1, 2, 2, 1, 3]) put(c[i][0] + ox, c[i][1] + oz, c[i][2], d, s, .48);
+    }
+    if (n) { this.g.setDrawRange(0, n); P.needsUpdate = A.needsUpdate = true; r.render(this.scene, this.cam); dirty = true; } this.q.length = 0;
+    r.setRenderTarget(old); r.autoClear = ac; return dirty;
+  }
+}
