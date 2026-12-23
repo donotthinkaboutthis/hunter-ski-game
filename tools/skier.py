@@ -46,9 +46,11 @@ def U(k,*ds):
     r=ds[0]
     for d in ds[1:]: r=smin(r,d,k)
     return r
+def trunk(P,B=0,f=0): # as wide at the waist as at the hem, and hanging straight down the back instead of following the spine
+    j=J; w=1+.045*B; return U(.06,cone(P,j['hip']-V(0,.150+.060*B,0),j['mid']+V(0,.05,0),.197*w,.198*w,1.13,.92,fold=.0125*f,sd=1,tube=True),cone(P,j['mid']-V(0,.02,0),j['chest']-V(0,.01,0),.199*w,.181*w,1.13,.87,fold=.013*f,sd=2),cone(P,V(0,1.33,-.066),V(0,.90,-.058),.128*w,.134*w,1.30,1,fold=.010*f,sd=6),cone(P,V(-.06,1.462,-.012),V(.06,1.462,-.012),.078,.078,1,1.05,fold=.006*(f>0),sd=4))
+def sleeve(P,B=0): q=1+.07*B; return np.minimum(*[np.minimum(cone(P,J['sh'+n],J['el'+n],.088*q,.080*q),cone(P,J['el'+n],J['wr'+n],.081*q,.066*q)) for n in 'RL'])
 def jacket(P,B=0): # B: the snowboarder's longer, looser cut
-    j=J; w=1+.045*B; f=1+.35*B; hem=j['hip'][1]-.150-.060*B
-    d=U(.06,cone(P,j['hip']-V(0,.150+.060*B,0),j['mid']+V(0,.05,0),.198*w,.181*w,1.13,.93,fold=.0125*f,sd=1,tube=True),cone(P,j['mid'],j['chest']-V(0,.01,0),.176*w,.172*w,1.15,.87,fold=.013*f,sd=2),cone(P,V(-.06,1.462,-.012),V(.06,1.462,-.012),.078,.078,1,1.05,fold=.006,sd=4))
+    j=J; f=1+.35*B; hem=j['hip'][1]-.150-.060*B; d=trunk(P,B,f)
     for i,n in enumerate('RL'):
         S,E,H=j['sh'+n],j['el'+n],j['wr'+n]; s=np.sign(S[0]); ax=nrm(H-E); q=1+.07*B
         d=U(.05,d,cone(P,V(.07*s,1.452,-.012),S,.080,.085,fold=.006,sd=3+30*i),cone(P,S,S+(E-S)*.4,.092*q,.087*q,fold=.009,sd=5+i),cone(P,S,E,.088*q,.080*q,fold=.012*f,sd=7+i),cone(P,E,H-ax*.035,.081*q,.066*q,fold=.012*f,sd=9+i)); d=smin(d,cone(P,H-ax*.055,H-ax*.012,.0655*q,.0635*q,tube=True),.010)
@@ -58,12 +60,12 @@ def jacket(P,B=0): # B: the snowboarder's longer, looser cut
     hood=U(.045,cone(P,N+V(-.088,.012,-.020),N+V(-.035,.010,-.098),.036,.044,fold=.007,sd=12),cone(P,N+V(.088,.012,-.020),N+V(.035,.010,-.098),.036,.044,fold=.007,sd=13),cone(P,N+V(-.035,.010,-.098),N+V(.035,.010,-.098),.044,.044,fold=.007,sd=15),ell(P,N+V(0,-.062,-.128),[.112,.098,.050])-.010*vn(P*V(16,16,16),16)); return smin(d,hood,.022)
 jacketB=lambda P:jacket(P,1)
 def legs(P,B=0):
-    j=J2 if B else J; f=1+.45*B; seat=cone(P,j['hip']+V(-.055,-.03,-.012),j['hip']+V(.055,-.03,-.012),.146+.008*B,.146+.008*B,.95,1,fold=.009*f,sd=20); out=[]
+    j=J2 if B else J; f=1+.45*B; seat=cone(P,j['hip']+V(-.055,-.03,-.012),j['hip']+V(.055,-.03,-.012),.139+.008*B,.139+.008*B,.97,1,fold=.009*f,sd=20); out=[]
     for i,n in enumerate('RL'): # each leg blends into the seat on its own so the two never fuse at the knee
-        H,K,A=j['hj'+n],j['kn'+n],j['an'+n]; out.append(U(.05,seat,cone(P,H,K,.130+.010*B,.108+.013*B,1,1.05,fold=.013*f,sd=21+i),cone(P,K,A+V(0,.035,.012),.107+.013*B,.114+.018*B,.99,1.08,fold=.015*f,sd=23+i)))
+        H,K,A=j['hj'+n],j['kn'+n],j['an'+n]; out.append(U(.05,seat,cone(P,H,K,.120+.012*B,.108+.013*B,1,1.06,fold=.013*f,sd=21+i),cone(P,K,A+V(0,-.025+.045*B,.012),.107+.013*B,.114+.018*B,.99,1.08,fold=.015*f,sd=23+i)))
     return smin(out[0],out[1],.05) if B else np.minimum(out[0],out[1])
 def pants(P,B=0):
-    return np.maximum(np.maximum(legs(P,B),(J2['anR'][1]+.012 if B else J['anR'][1]+.030)-P[...,1]),P[...,1]-(.835 if B else .885)) # the jacket hides the rest
+    return np.maximum(np.maximum(legs(P,B),(J2['anR'][1]-.004 if B else J['anR'][1]-.012)+.28*P[...,2]-P[...,1]),P[...,1]-(.835 if B else .885)) # the jacket hides the rest
 pantsB=lambda P:pants(P,1)
 def gloves(P):
     d=None
@@ -128,6 +130,7 @@ def field(fn,lo,hi,h):
     ax=[np.arange(lo[i],hi[i],h) for i in range(3)]; P=np.stack(np.meshgrid(*ax,indexing='ij'),-1).astype(np.float32); return np.concatenate([fn(P[i:i+40]) for i in range(0,len(P),40)])
 def body(P,B):
     q=(jacketB,pantsB,bootsB) if B else (jacket,pants,boots); return np.minimum(np.minimum(np.minimum(q[0](P),q[1](P)),q[2](P)),np.minimum(helmet(P),gloves(P)))
+def lift(v): return .90*ss(.985,.84,v[:,1])*(.34+.66*ss(-.13,.04,v[:,2])) # cloth round the hips: in front it rises with the thighs, behind it hangs from the belt
 def build(g):
     name,fn,h,*goal,bn=g; B=name in BOARD; j=J2 if B else J; lo,hi=bounds(bn,j); D=field(fn,lo,hi,h); v0,f0,_,_=marching_cubes(D,0,spacing=(h,)*3); v0+=lo; f0=f0[:,::-1]; out=[]
     m=bpy.data.meshes.new(name); m.from_pydata(v0.tolist(),[],f0.tolist()); o=bpy.data.objects.new(name,m); bpy.context.scene.collection.objects.link(o); d=o.modifiers.new('d','DECIMATE')
@@ -146,10 +149,11 @@ def build(g):
             i=BONES[BI[b]]; A,Bv=j[i[1]],j[i[2]]; ab=Bv-A; t=np.clip(((v-A)@ab)/ab.dot(ab),0,1); dist.append(np.linalg.norm(v-A-t[:,None]*ab,axis=1))
         if name.startswith('jacket'): dist=dist[:-2]
         D=np.stack(dist,1); w=np.exp(-(D-D.min(1,keepdims=True))/.030)
+        if name.startswith('jacket'): w[:,3:]*=np.maximum(ss(-.02,.05,trunk(v,B)-sleeve(v,B)),ss(1.30,1.41,v[:,1]))[:,None] # only sleeves and shoulders follow the arms
         if name.startswith('jacket'): # the skirt of the jacket lifts with the thighs
-            w/=w.sum(1,keepdims=True); k=.90*ss(.985,.84,v[:,1])*(1-ss(.34,.40,np.abs(v[:,0]))); r=ss(.05,-.05,v[:,0]); w=np.concatenate([w*(1-k[:,None]),(k*r)[:,None],(k*(1-r))[:,None]],1)
+            w/=w.sum(1,keepdims=True); k=lift(v)*(1-ss(.34,.40,np.abs(v[:,0]))); r=ss(.05,-.05,v[:,0]); w=np.concatenate([w*(1-k[:,None]),(k*r)[:,None],(k*(1-r))[:,None]],1)
         if name.startswith('pants'): # and the top of the pants moves exactly as the skirt over it does
-            w/=w.sum(1,keepdims=True); k=.90*ss(.985,.84,v[:,1]); r=ss(.05,-.05,v[:,0]); m=ss(.66,.76,v[:,1])[:,None]; w=w*(1-m)+m*np.stack([1-k,k*r,0*k,k*(1-r),0*k],1)
+            w/=w.sum(1,keepdims=True); k=lift(v); r=ss(.05,-.05,v[:,0]); m=ss(.66,.76,v[:,1])[:,None]; w=w*(1-m)+m*np.stack([1-k,k*r,0*k,k*(1-r),0*k],1)
         if name in ('gloves','bind'): w=(D==D.min(1,keepdims=True)).astype(float)
         if name.startswith('boots'): # the cuff leans with the shin, the sole stays on the ski
             k=ss(.13,.20,v[:,1]); r=(v[:,0]<0); w=np.stack([r*(1-k),r*k,(~r)*(1-k),(~r)*k],1).astype(float)
