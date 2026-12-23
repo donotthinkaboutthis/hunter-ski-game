@@ -25,6 +25,12 @@ Then open http://localhost:8000. It needs WebGL 2 and hardware acceleration.
 
 Gamepads and touch work too.
 
+## Put it on pow.mx-k.com/explore/hunter
+
+    python3 tools/site.py ../powder-per-dollar/public
+
+This copies the game into that site's `public/explore/hunter/`. Pushing the site's `main` branch deploys it.
+
 ## What is real
 
 - Terrain: 1 m USGS 3DEP lidar survey, smoothed to a 2 m grid

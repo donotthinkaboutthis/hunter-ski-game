@@ -36,3 +36,7 @@ MIT License, see vendor/three-LICENSE.
 - Winter view of the Catskills: contains modified Copernicus Sentinel data 2026.
 
 This game is not affiliated with or endorsed by Hunter Mountain or Vail Resorts.
+
+## Barlow Semi Condensed
+
+Copyright The Barlow Project Authors. SIL Open Font License 1.1, see assets/fonts/OFL.txt.
