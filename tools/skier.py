@@ -47,9 +47,11 @@ def jacket(P):
         S,E,H=j['sh'+n],j['el'+n],j['wr'+n]; d=U(.045,d,cone(P,S,S+(E-S)*.35,.086,.077,fold=.009,sd=5+i),cone(P,S,E,.079,.066,fold=.010,sd=7+i),cone(P,E,H-nrm(H-E)*.05,.066,.055,fold=.010,sd=9+i))
     hood=U(.05,cone(P,j['neck']+V(-.07,-.01,-.045),j['neck']+V(.07,-.01,-.045),.052,.052,fold=.01,sd=12),cone(P,j['neck']+V(-.035,-.035,-.105),j['neck']+V(.035,-.035,-.105),.058,.058,fold=.012,sd=13)); return smin(d,hood,.03)
 def pants(P):
-    j=J; d=cone(P,j['hip']+V(-.045,-.03,-.012),j['hip']+V(.045,-.03,-.012),.138,.138,.95,1,fold=.009,sd=20)
-    for i,n in enumerate('RL'):
-        H,K,A=j['hj'+n],j['kn'+n],j['an'+n]; d=U(.045,d,cone(P,H,K,.112,.092,1,1.05,fold=.011,sd=21+i),cone(P,K,A+V(0,.12,0),.092,.094,1,1.05,fold=.011,sd=23+i),cone(P,A+V(0,.03,.004),A+V(0,.22,0),.112,.094,1,1.08,fold=.010,sd=25+i,tube=True))
+    j=J; seat=cone(P,j['hip']+V(-.045,-.03,-.012),j['hip']+V(.045,-.03,-.012),.138,.138,.95,1,fold=.009,sd=20); out=[]
+    for i,n in enumerate('RL'): # each leg blends into the seat on its own so the two never fuse at the knee
+        H,K,A=j['hj'+n],j['kn'+n],j['an'+n]; out.append(U(.045,seat,cone(P,H,K,.120,.093,1,1.05,fold=.012,sd=21+i),cone(P,K,A+V(0,.095,.012),.093,.092,.98,1.08,fold=.014,sd=23+i)))
+    d=np.minimum(out[0],out[1])
+    for n in 'RL': d=np.maximum(d,(j['an'+n][1]+.035-P[...,1]))
     return d
 def gloves(P):
     d=None
@@ -60,9 +62,9 @@ def gloves(P):
 def boots(P):
     d=None
     for n in 'RL':
-        A=J['an'+n]; lean=V(0,.24,.055); g=U(.03,cone(P,A+V(0,-.005,-.012),A+lean*.98,.066,.069,.92,1.12),cone(P,A+V(0,-.042,-.055),A+V(0,-.050,.125),.052,.044,.98,.95)); g=smin(g,box(P,A+V(0,-.088,.035),[.040,.016,.155],.008),.012)
+        A=J['an'+n]; lean=V(0,.24,.055); g=U(.03,cone(P,A+V(0,-.005,-.012),A+lean*.72,.066,.069,.92,1.12),cone(P,A+V(0,-.042,-.055),A+V(0,-.050,.125),.052,.044,.98,.95)); g=smin(g,box(P,A+V(0,-.088,.035),[.040,.016,.155],.008),.012)
         for t,y in ((.0,.03),(.0,.075),(1,.0),(1,.0)): pass
-        for c,r in ((V(0,.02,.075),.5),(V(0,-.012,.115),.9),(V(0,.10,.088),.15),(V(0,.155,.10),.15)):
+        for c,r in ((V(0,.02,.075),.5),(V(0,-.012,.115),.9),(V(0,.085,.084),.15),(V(0,.13,.094),.15)):
             cr,sr=np.cos(r),np.sin(r); g=smin(g,box(P,A+c,[.052,.011,.010],.005,np.array([[1,0,0],[0,cr,sr],[0,-sr,cr]]).T),.004)
         d=g if d is None else np.minimum(d,g)
     return d
@@ -72,8 +74,8 @@ def helmet(P):
     d=smin(d,box(P,HC+V(0,.075,.118),[.070,.010,.030],.008),.03)
     for x in (-.055,-.02,.02,.055): d=np.maximum(d,-box(P,HC+V(x,.155,-.02),[.008,.05,.045],.007))
     return d
-def goggles(P): return np.maximum(box(P,HC+V(0,.018,.085),[.088,.046,.055],.040),-ell(P,HC+V(0,.02,.0),[.10,.11,.095]))
-def strap(P): return np.maximum(np.abs(ell(P,HC+V(0,.030,-.012),[.127,.133,.147]))-.002,np.abs(P[...,1]-HC[1]-.020)-.020)
+def goggles(P): return np.maximum(box(P,HC+V(0,.014,.072),[.083,.043,.050],.036),-ell(P,HC+V(0,.02,.0),[.10,.11,.095]))
+def strap(P): return np.maximum(np.abs(ell(P,HC+V(0,.030,-.012),[.127,.133,.147]))-.002,np.maximum(np.abs(P[...,1]-HC[1]-.020)-.020,P[...,2]-HC[2]-.075))
 def face(P): return U(.03,ell(P,HC+V(0,-.02,.015),[.080,.115,.092]),cone(P,J['neck']-V(0,.02,0),HC-V(0,.05,-.01),.074,.070,fold=.006,sd=40))
 def pack(P):
     c=J['chest']+V(0,-.075,-.205); d=U(.03,box(P,c,[.130,.200,.068],.060),box(P,c+V(0,-.06,-.06),[.095,.105,.034],.030)); d=d-.006*vn(P*V(12,9,12),50)*(d<.05)
@@ -83,10 +85,10 @@ def straps(P):
     for s in (-1,1):
         T=J['chest']+V(s*.095,.125,-.05); g=U(.01,cone(P,J['chest']+V(s*.09,.10,-.15),T,.017,.019,1.5,.6),cone(P,T,J['chest']+V(s*.118,-.02,.128),.021,.018,1.5,.6),cone(P,J['chest']+V(s*.118,-.02,.128),J['chest']+V(s*.15,-.20,.03),.016,.014,1.4,.6)); d=g if d is None else np.minimum(d,g)
     return d
-G=[('jacket',jacket,.0065,15000,['hips','spine','chest','armR','foreR','armL','foreL']),('pants',pants,.0070,10000,['hips','thighR','shinR','thighL','shinL']),('gloves',gloves,.005,3200,['handR','handL']),('boots',boots,.005,5200,['footR','footL']),
+G=[('jacket',jacket,.0065,15000,['hips','spine','chest','armR','foreR','armL','foreL']),('pants',pants,.0070,10000,['hips','thighR','shinR','thighL','shinL']),('gloves',gloves,.005,3200,['handR','handL']),('boots',boots,.005,5200,['footR','shinR','footL','shinL']),
    ('helmet',helmet,.005,3600,['head']),('goggles',goggles,.004,1200,['head']),('strap',strap,.003,900,['head']),('face',face,.006,1200,['head']),('pack',pack,.006,2600,['chest']),('packstraps',straps,.005,1500,['chest'])]
 def bounds(n):
-    c=np.array([J[x] for b in BONES if b[0] in n for x in b[1:]]); p=.26; return c.min(0)-p,c.max(0)+p
+    c=np.array([J[x] for b in BONES if b[0] in n for x in b[1:]]); p=.40 if n==['chest'] else .26; return c.min(0)-p,c.max(0)+p
 meta=dict(joints={k:[round(float(x),4) for x in v] for k,v in J.items()},bones=[list(b) for b in BONES],parts=[]); blob=b''
 def emit(name,v,f,n,ao,si,sw):
     global blob
@@ -110,7 +112,9 @@ for name,fn,h,target,bn in G:
     for b in bn:
         i=BONES[BI[b]]; A,Bv=J[i[1]],J[i[2]]; ab=Bv-A; t=np.clip(((v-A)@ab)/ab.dot(ab),0,1); dist.append(np.linalg.norm(v-A-t[:,None]*ab,axis=1))
     D=np.stack(dist,1); w=np.exp(-(D-D.min(1,keepdims=True))/.030)
-    if name in('gloves','boots'): w=(D==D.min(1,keepdims=True)).astype(float)
+    if name=='gloves': w=(D==D.min(1,keepdims=True)).astype(float)
+    if name=='boots': # the cuff leans with the shin, the shell stays on the ski
+        k=ss(.13,.20,v[:,1]); r=(v[:,0]>0); w=np.stack([r*(1-k),r*k,(~r)*(1-k),(~r)*k],1).astype(float)
     od=np.argsort(-w,1)[:,:4]; W=np.take_along_axis(w,od,1); W/=W.sum(1,keepdims=True); si=np.array([BI[b] for b in bn])[od]
     if W.shape[1]<4: q=4-W.shape[1]; W=np.pad(W,((0,0),(0,q))); si=np.pad(si,((0,0),(0,q)))
     sw=np.round(W*255).astype(int); sw[:,0]+=255-sw.sum(1); emit(name,v,f,n,np.clip(ao,.25,1),si,sw)

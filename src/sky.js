@@ -50,7 +50,7 @@ export class Film {
   pass(m, dst, src, x, y) { if (src) { m.uniforms.A.value = src.texture; m.uniforms.px.value.set(x / src.width, y / src.height); } this.mesh.material = m; this.r.setRenderTarget(dst); this.r.render(this.scene, this.cam); }
   finish(cam, speed, time, fade, occluded) {
     const { down, blur, final } = this; this.pass(down, this.d1, this.hdr, .5, .5); this.pass(down, this.d2, this.d1, .5, .5); this.pass(down, this.b1, this.d2, .5, .5); this.pass(blur, this.t1, this.b1, 1, 0); this.pass(blur, this.b1, this.t1, 0, 1); this.pass(down, this.b2, this.b1, 1, 1); this.pass(blur, this.t2, this.b2, 1, 0); this.pass(blur, this.b2, this.t2, 0, 1);
-    const f = final.uniforms, s = SUN.clone().multiplyScalar(1e4).add(cam.position).project(cam); f.H.value = this.hdr.texture; f.B1.value = this.b1.texture; f.B2.value = this.b2.texture; f.uF.value.set(.41, speed, time * 61 % 97, fade); f.uAsp.value = this.w / this.h;
+    const f = final.uniforms, s = SUN.clone().multiplyScalar(1e4).add(cam.position).project(cam); f.H.value = this.hdr.texture; f.B1.value = this.b1.texture; f.B2.value = this.b2.texture; f.uF.value.set(.335, speed, time * 61 % 97, fade); f.uAsp.value = this.w / this.h;
     f.uS.value.set(s.x, s.y, s.z < 1 && Math.abs(s.x) < 1.3 && Math.abs(s.y) < 1.3 ? occluded : 0); this.pass(final, null);
   }
 }

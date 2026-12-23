@@ -56,16 +56,16 @@ void main(){
   if(mk.b>.01&&fp<1.){ float e=max(.12,fp); float h0=mogulShape(p); sl+=mk.b*vec2(mogulShape(p+vec2(e,0.))-h0,mogulShape(p+vec2(0.,e))-h0)/e; }
   vec2 w=vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y);
   vec4 d1=gr(w/12.),d2=gr(vec2(.45*w.x+.893*w.y,-.893*w.x+.45*w.y)/43.+.37),d3=gr(w.yx/2.3+.11),d4=gr(w/171.+.7),d5=gr(w/.47+.3);
-  float g3=1.-smoothstep(.006,.03,fp), g5=1.-smoothstep(.0012,.005,fp), rough=mix(1.,.20,groom);
+  float g3=1.-smoothstep(.006,.03,fp), g5=1.-smoothstep(.0012,.005,fp), rough=mix(1.,.34,groom);
   vec2 det=.95*d1.xy+.7*d4.xy+.8*d2.xy+.75*g3*d3.xy+.55*g5*d5.xy; float cav=sat(.55+.30*d1.z+.18*d2.z+.16*d3.z*g3);
   // tracks cut by the skis
   float ds=0.,dep=0.; vec2 ts=vec2(0.); float tv=1.-smoothstep(uTrackC.z*.80,uTrackC.z*.94,max(abs(p.x-uTrackC.x),abs(p.y-uTrackC.y)));
-  if(tv>0.&&fp<.30){ float e=max(.045,fp); float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b)*tv; dep=sat(-c0/.12)*tv; }
+  if(tv>0.&&fp<.30){ float e=max(.045,fp); float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b*sat(.25+1.1*cav+.5*d5.z))*tv; dep=sat(-c0/.12)*tv; }
   // corduroy left by the groomer, ribs running down the trail
   float lane=texture(uLane,u).r, across=lane+.10*d2.z+.05*d1.z; vec2 lg=vec2(dFdx(lane),dFdy(lane)); float lw=length(lg); vec2 gx=vec2(texture(uLane,u+vec2(1./1500.,0.)).r-lane,texture(uLane,u+vec2(0.,1./1200.)).r-lane)*.5; gx/=max(length(gx),.2);
-  float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*(1.-ds)*ow(.085,lw)*worn, ph=across*TAU/.085;
+  float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*(1.-ds)*(1.-smoothstep(.009,.030,lw))*worn, ph=across*TAU/.085;
   float ps=abs(fract(lane/4.6)-.5)*4.6, seam=groom*(1.-ds)*(1.-smoothstep(.03,.12,ps))*ow(.3,lw);
-  sl+=det*rough*.62+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
+  sl+=det*rough*.95+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   float steep=length(sl3.xy), scrape=groom*smoothstep(.10,.75,d2.w*.7+d4.w*.8+steep*1.1-.35)*(1.-.5*rib);
   float loose=1.-groom*.75, glaze=sat(.55*scrape+.35*ds*(1.-loose));
@@ -75,11 +75,11 @@ void main(){
   // under the trees: litter, twigs and shade
   float lit2=can*(1.-groom); float bits=smoothstep(.50,.86,d3.w*.6+d1.w*.6+.35*d5.w*g5)*lit2; alb=mix(alb,vec3(.13,.095,.065),bits*.55*near);
   vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);
-  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.80,.89,1.)*1.08*ao;
+  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.90,.95,1.)*ao;
   if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
   col=c;
   // beyond the survey the winter satellite view takes over
-  float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); if(far>0.){ vec3 s=texture(uFarColor,uf).rgb; float br=dot(s,vec3(.33)); vec3 Nf=normalize(vec3(-sF.x*1.35,1.,-sF.y*1.35)); float rl=sat(dot(Nf,uSun))/.485;
+  float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); if(far>0.){ vec3 s=texture(uFarColor,uf).rgb; s+=vec3(.030,.034,.042); float br=dot(s,vec3(.33)); vec3 Nf=normalize(vec3(-sF.x*1.35,1.,-sF.y*1.35)); float rl=sat(dot(Nf,uSun))/.485;
     float tr=1.-smoothstep(.22,.55,br); s*=mix(1.,.86+.28*d1.z*(1.-smoothstep(3.,14.,fp))+.22*d2.z*(1.-smoothstep(10.,40.,fp)),tr); s=mix(vec3(br),s,1.15); col=mix(col,s*(SUNC*.44*mix(1.,rl,.45)+vec3(.12,.18,.29)),far); }
   outC=vec4(air(col,cameraPosition,rd,t),1.); }`;
 

@@ -39,7 +39,7 @@ void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, N=normali
   else if(k==1){ alb*=.85+.30*vn(q*11.); float s=1.-smoothstep(.002,.006,abs(abs(q.x)-.21)); alb*=1.-.3*s; N=bump(N,q,38.,.13*fine); spec=.04; sheen=.085; }
   else if(k==2){ alb*=.85+.35*vn(q*23.); N=bump(N,q,70.,.12*fine); spec=.065; gloss=18.; sheen=.06; }
   else if(k==3){ // boots: hard shell, pale buckles
-    float b=step(.052,max(abs(abs(q.x)-.12),0.)); alb=mix(uA,vec3(.33,.34,.36),b*.9); if(q.y<.035) alb=vec3(.03); spec=.12; gloss=50.; sheen=.03; fr=.05; }
+    float b=step(.048,abs(abs(q.x)-.12))*step(.045,q.z)*step(.06,q.y); alb=mix(uA,vec3(.33,.34,.36),b*.9); if(q.y<.035) alb=vec3(.03); spec=.12; gloss=50.; sheen=.03; fr=.05; }
   else if(k==4){ spec=.12; gloss=46.; fr=.05; N=bump(N,q,160.,.02*fine); }
   else if(k==5){ alb=vec3(.02,.015,.01); fr=.35; spec=1.2; gloss=220.; sheen=0.; }
   else if(k==6){ alb=mix(uA,uA2,smoothstep(.25,.3,abs(fract(q.x*7.)-.5))); }
@@ -48,7 +48,7 @@ void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, N=normali
     if(vN.y>-.2||true){ float z=q.z; vec3 top=mix(uA,vec3(.93),smoothstep(.0,.01,sin((z+q.x*1.6)*11.)-.55)); top=mix(top,uA2,smoothstep(.0,.004,abs(q.x)-.024)); top=mix(top,vec3(.05),1.-smoothstep(.13,.135,abs(z+.02))); alb=q.y<.004?vec3(.05):top; } spec=.12; gloss=70.; fr=.045; }
   else { alb=vec3(mix(.03,.55,smoothstep(.3,.5,vO))); spec=.3; gloss=50.; fr=.08; }
   // blown snow caught in cloth, thickest low down
-  float cl=uSnowy*(k==1?.30*smoothstep(.75,.15,q.y)+.05:k==3?.55:k==8?.75:k==0?.05:k==2?.12:0.); float dn=vn(q*42.)*.5+vn(q*120.)*.36*fine; float sn=smoothstep(.62-.95*cl,.74-.9*cl,dn+.28*N.y*cl)*step(.001,cl); alb=mix(alb,SNOWA,.85*sn); fr*=1.-sn; spec*=1.-sn;
+  float cl=uSnowy*(k==1?.42*smoothstep(.62,.12,q.y):k==3?.55:k==8?.42:k==0?.04:k==2?.08:0.); float dn=vn(q*31.)*.55+vn(q*95.)*.42+vn(q*260.)*.30*fine; float sn=smoothstep(.95-1.05*cl,1.35-1.0*cl,dn+.30*N.y+.25)*step(.001,cl); alb=mix(alb,SNOWA,.85*sn); fr*=1.-sn; spec*=1.-sn;
   float ao=k==9?1.:vO; float vis=liveShadow(vP+N*.018+uSun*.02,.0004); vis*=smoothstep(0.,.06,bakedWide(vP.xz)); 
   vec3 c=sunShade(N,alb,rd,wrap,sn,spec,gloss,sheen)*vis*mix(1.,ao,.35)+alb*snowAmb(N,.25+.6*vis)*ao; if(fr>0.){ float f=fr+(1.-fr)*pow(1.-max(dot(N,-rd),0.),5.)*.6; c=mix(c,envm(reflect(rd,N))*(k==5?vec3(1.0,.62,.30):vec3(1.)),f*mix(.4,1.,ao)); }
   outC=vec4(air(c,cameraPosition,rd,t),1.); }`;

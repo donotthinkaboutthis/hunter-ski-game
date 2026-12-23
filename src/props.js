@@ -16,8 +16,8 @@ class Builder { // flat shaded triangles with colour and a material number
 const FR = /* glsl */`in vec3 vP,vN; in vec4 vC; in vec2 vU;
 void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t,N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 alb=vC.rgb; float k=vC.w,spec=.05,gl=20.,sn=0.;
   if(k>.5&&k<1.5){ // walls: boards and rows of windows
-    float b=fract(vU.y/.28); alb*=mix(.80,1.,smoothstep(0.,.12,b)); vec2 q=vec2(fract(vU.x/3.2),fract(vU.y/3.)); vec2 e=abs(q-vec2(.5,.52)); float fr=step(max(e.x*3.2,e.y*3.),.86)*step(.9,vU.y), gs=step(max(e.x*3.2-.0,e.y*3.),.70)*step(.9,vU.y); float h=h21(floor(vec2(vU.x/3.2,vU.y/3.))+floor(vP.xz/40.));
-    alb=mix(alb,vec3(.75),fr); if(gs>.5){ vec3 r=reflect(rd,N); alb=mix(vec3(.10,.15,.22),vec3(.55,.66,.80),sat(r.y*.8+.3)); alb=mix(alb,vec3(1.5,1.05,.55),step(.72,h)*.55); spec=.6; gl=200.; } }
+    float b=fract(vU.y/.28); alb*=mix(.80,1.,smoothstep(0.,.12,b)); vec2 q=vec2(fract(vU.x/3.2),fract(vU.y/3.)); vec2 e=abs(q-vec2(.5,.52)); float fr=step(max(e.x*3.2,e.y*3.),.80)*step(.9,vU.y), gs=step(max(e.x*3.2-.0,e.y*3.),.70)*step(.9,vU.y); float h=h21(floor(vec2(vU.x/3.2,vU.y/3.))+floor(vP.xz/40.));
+    alb=mix(alb,vec3(.42),fr); if(gs>.5){ vec3 r=reflect(rd,N); alb=mix(vec3(.10,.15,.22),vec3(.34,.45,.60),sat(r.y*.8+.15)); alb=mix(alb,vec3(1.5,1.05,.55),step(.86,h)*.4); spec=.6; gl=200.; } }
   if(k>1.5&&k<2.5) sn=1.; if(k>2.5) spec=.35;
   if(N.y>.55&&k<.5){ sn=smoothstep(.55,.8,N.y)*.9; alb=mix(alb,SNOWA,sn); }
   float vis=sunAt(vP+N*.06,.0009); vec3 c=sunShade(N,alb,rd,sn*.08,sn,spec,gl,.02)*vis+alb*snowAmb(N,.55)*mix(1.,.85,sn); outC=vec4(air(c,cameraPosition,rd,t),1.); }`;

@@ -9,7 +9,7 @@ const TREELIT = /* glsl */`
 vec3 treeLit(vec3 alb,vec3 N,vec3 P,vec3 rd,float hf,float shade,float leaf,float vis){
   float snow=smoothstep(.45,.75,dot(alb,vec3(.33))); float occ=mix(mix(1.,.38,shade),1.,smoothstep(.05,.85,hf));
   float lit=vis*mix(mix(1.,.22,shade),1.,smoothstep(.25,.95,hf)); float back=pow(max(dot(rd,uSun),0.),6.)*leaf;
-  return sunShade(N,alb,rd,.35,snow*.8,0.,8.,.02)*lit+SUNC*alb*back*.8*lit+alb*snowAmb(N,.35+.3*lit)*occ*.92; }`;
+  return sunShade(N,alb,rd,.35,snow*.8,0.,8.,.02)*lit+SUNC*alb*back*.8*lit+alb*snowAmb(N,.42+.3*lit)*occ*1.25; }`;
 
 export class Forest {
   constructor(world) { this.w = world; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group(); this.last = new THREE.Vector3(1e9, 0, 0); }
@@ -57,7 +57,7 @@ export class Forest {
         float sway=sin(uTime*1.3+aS.x*40.+p.y*.3)*.012*hf*hf*aT.w*.25; p.x+=sway; vP=p+aT.xyz; vN=aN; vN.xz=R*vN.xz; vHf=hf; vO=aO; vU=uv; float d=distance(uFocus.xz,aT.xz); vM=vec4(aS.y,1.-smoothstep(${NEAR - FADE}.,${NEAR}.,d),aS.w,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
     const mat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, alphaToCoverage: true, vert: vert(false), frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vN,vP; in float vHf,vO; flat in vec4 vM; uniform sampler2D uA;
-      void main(){ vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
+      void main(){ if(1./gl_FragCoord.w<mix(1.4,6.,h21(gl_FragCoord.xy))) discard;  vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
         a=lod<1.?sat((a-.42)/max(fwidth(c.a)*1.4,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy)*.6||a<.05) discard;
         vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=vU.y<.5;
         if(bark){ float sn=smoothstep(.42,.72,N.y)+smoothstep(.72,.95,dot(N,normalize(vec3(-.8,.2,-.5)))+.35*(c.r-.4))*.55*(1.-smoothstep(.0,.35,vHf)); alb=mix(alb,SNOWA,sat(sn)); }

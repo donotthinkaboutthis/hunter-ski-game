@@ -14,7 +14,7 @@ uniform vec3 uSun, uFocus; uniform float uTime, uPix; uniform sampler2D uSunMap,
 #define sat(x) clamp(x,0.,1.)
 const vec3 SUNC=vec3(4.05,3.42,2.70), SNOWA=vec3(.905,.935,.965); const float TAU=6.2831853;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 skyAmb(vec3 n){ return mix(vec3(.40,.47,.58),vec3(.325,.475,.765),.5+.5*n.y); }
+vec3 skyAmb(vec3 n){ return mix(vec3(.42,.47,.56),vec3(.385,.495,.700),.5+.5*n.y); }
 vec3 snowAmb(vec3 n,float lit){ float u=.5+.5*n.y; vec3 lo=mix(vec3(.42,.50,.66),vec3(1.34,1.24,1.14),lit); return mix(lo,vec3(.325,.475,.765),smoothstep(0.,1.,u)*.75+.25*u); }
 vec3 air(vec3 c,vec3 o,vec3 d,float t){
   vec3 T=exp(-t*vec3(1.9,2.7,4.2)*1e-5); float mu=max(dot(d,uSun),0.);

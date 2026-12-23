@@ -15,7 +15,7 @@ const RUNS = [
   { n: 'Belt Parkway', d: 'intermediate', about: 'The long cruiser', path: ['Belt Parkway', 'The Battery'] },
   { n: 'Hellgate', d: 'advanced', about: 'Straight down the middle', path: ['Hellgate', 'Times Square', 'Broadway', 'Kennedy Drive', 'Fifth Avenue'] },
   { n: 'The Cliff', d: 'advanced', about: 'Over the ledges', path: ['The Cliff', 'Bleecker Street', "Racer's Edge", 'The Battery'] },
-  { n: 'K27', d: 'expert', about: 'Moguls, and steep', path: ['Upper K27', 'Lower K27', 'Gateway', 'Lower Broadway', 'Fifth Avenue'] },
+  { n: 'K27', d: 'expert', about: 'Moguls, and steep', path: ['Upper K27', 'Lower K27', 'Gateway', 'Park Avenue'] },
 ];
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('hunter-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('hunter-' + k, JSON.stringify(v)); } catch { } } };
 
@@ -31,7 +31,7 @@ class Game {
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.cast = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1, .35, 42000); this.terrain = new Terrain(); this.tracks = new Tracks(); this.shadow = new Shadow(); this.sky = new Sky(r); this.film = new Film(r); this.props = new Props(w); this.spray = new Spray(); this.sound = new Sound();
     this.me = new Skier(); this.ride = new Ride(w); this.crowd = new Crowd(w, 7); this.scene.add(this.terrain.group, this.forest.group, this.props.group, this.me.group, this.crowd.group, this.spray.group, this.sky.mesh); this.cast.add(this.forest.shadowGroup, this.props.shadow, this.me.shadow, this.crowd.shadow);
     this.input = { steer: 0, tuck: 0, brake: 0, jump: false, flip: 0 }; this.keys = new Set(); this.scale = 1; this.q = .6; this.fps = []; this.t = 0; this.acc = 0; this.c = { off: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, fov: 50, shake: 0, blend: 0, ry: 0, eye: false }; this.foot = [null, null]; this.last = 0; this.best = store.get('best') ?? {};
-    this.routes = RUNS.map(q => { const pts = []; for (const n of q.path) { let p = w.info.trails.find(t => t.n === n && t.p[0][0] > 0).p; if (pts.length) { const e = pts.at(-1); let k = 0, b = 1e9; p.forEach((a, i) => { const d = Math.hypot(a[0] - e[0], a[1] - e[1]); if (d < b) { b = d; k = i; } }); p = p.slice(k); } pts.push(...p); } let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { ...q, pts, L, V: w.height(...pts[0]) - w.height(...pts.at(-1)) }; });
+    this.routes = RUNS.map(q => { const pts = []; for (const n of q.path) { let p = w.info.trails.find(t => t.n === n && t.p[0][0] > 0).p; if (pts.length) { let b = 1e9, j = 0, k = 0; const m = pts.length; pts.forEach((e, i) => p.forEach((a, q) => { const d = Math.hypot(a[0] - e[0], a[1] - e[1]) + .4 * (m - 1 - i) + .4 * q; if (d < b) { b = d; j = i; k = q; } })); pts.length = j + 1; p = p.slice(k); } pts.push(...p); } let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { ...q, pts, L, V: w.height(...pts[0]) - w.height(...pts.at(-1)) }; });
     this.drawMap(); this.menu(); this.bind(); this.choose(store.get('run') ?? 1); $('load').hidden = true; $('runs').hidden = $('go').hidden = $('keys').hidden = false; $('go').focus(); this.resize(); if (!this.manual) requestAnimationFrame(t => this.frame(t)); this.ready = true;
   }
   fail(m) { $('fail').hidden = false; $('fail').textContent = m; }
@@ -90,7 +90,7 @@ class Game {
   }
   draw() {
     const { r, cam, ride, film } = this, at = new THREE.Vector3(ride.x, ride.y, ride.z); U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / film.h; r.info.reset(); if (!this.debug || this.debug.track) this.tracks.render(r, ride); const f = this.debug?.at ? new THREE.Vector3(...this.debug.at) : at; this.forest.update(f, cam.position, this.q); this.terrain.update(cam.position); this.sky.update(cam);
-    const ahead = f.clone().add(new THREE.Vector3(Math.sin(this.c.yaw) * 9, 0, Math.cos(this.c.yaw) * 9)); this.shadow.aim(ahead); r.setRenderTarget(this.shadow.rt); r.setClearColor(0, 1); r.clear(); r.render(this.cast, this.shadow.cam); U.uFocus.value.copy(f); r.setRenderTarget(film.hdr); r.clear(); r.render(this.scene, cam); this.lens(); film.finish(cam, reduce ? 0 : smooth(12, 34, ride.spd) * (ride.state === 'ride' ? 1 : 0), this.t, 1, this.flare ?? 0);
+    const ahead = f.clone().add(new THREE.Vector3(Math.sin(this.c.yaw) * 9, 0, Math.cos(this.c.yaw) * 9)); this.shadow.aim(ahead); r.setRenderTarget(this.shadow.rt); r.setClearColor(0, 1); r.clear(); r.render(this.cast, this.shadow.cam); U.uFocus.value.copy(f); r.setRenderTarget(film.hdr); r.clear(); r.render(this.scene, cam); this.lens(); film.finish(cam, reduce ? 0 : .6 * smooth(14, 36, ride.spd) * (ride.state === 'ride' ? 1 : 0), this.t, 1, this.flare ?? 0);
   }
   // is anything between the lens and the sun? checked against the ground and trunks, eased so it never blinks
   lens() { const p = this.cam.position; let open = 1; for (let d = 4; d < 900 && open; d *= 1.25) if (p.y + SUN.y * d < this.w.height(p.x + SUN.x * d, p.z + SUN.z * d) + (d > 14 ? this.w.sample(1, clamp(p.x + SUN.x * d, 1, W - 1), clamp(p.z + SUN.z * d, 1, H - 1)) * 15 : 0)) open = 0; this.flare = lerp(this.flare ?? 0, open, .08); }
