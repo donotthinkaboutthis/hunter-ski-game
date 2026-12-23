@@ -4,6 +4,8 @@ import { lodges } from './lodges.js';
 export const M = {
   key: 'hunter', name: 'Hunter Mountain', lodges, data: 'mountains/hunter/data/', trees: 'mountains/hunter/trees/',
   lead: 'Ride the real front side, from the top of the Kaatskill Flyer to the base lodge. Every trail, lift and tree line comes from survey data.',
+  about: 'Ski or snowboard the real Hunter Mountain, New York, in your browser. Six runs, a terrain park and tricks, built from survey data.',
+  credit: 'Contains modified Copernicus Sentinel data 2026. Not affiliated with Hunter Mountain.',
   // the surveyed square in metres, its grid, and how heights are packed
   w: 3000, h: 2400, cell: 2, low: 400, step: .0125,
   far: { x0: 544000 - 562600, z0: 4674000 - 4692000, size: 40000, n: 1024, step: .25 }, // the country round it

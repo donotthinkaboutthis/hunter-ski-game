@@ -35,7 +35,7 @@ np.save(W + '/far/shadow.npy', S)
 
 # viewpoints every 160 m along the trails, none closer than 130 m to another
 keep = []
-for t in json.load(open(os.path.join(os.path.dirname(__file__), '../data/mountain.json')))['trails']:
+for t in json.load(open(os.path.join(os.path.dirname(__file__), '../mountains/hunter/data/mountain.json')))['trails']:
     p = np.array(t['p']); L = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     for d in np.arange(0, L[-1], 160):
         v = np.interp(d, L, p[:, 0]), np.interp(d, L, p[:, 1])

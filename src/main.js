@@ -19,6 +19,8 @@ import { Sound } from './sound.js';
 const $ = id => document.getElementById(id), FT = 3.28084, MPH = 2.23694, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(M.key + '-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(M.key + '-' + k, JSON.stringify(v)); } catch { } } };
 
+document.title = `${M.name} Ski and Snowboard`; document.querySelector('h1').textContent = M.name; $('lead').textContent = M.lead; $('owner').textContent = M.credit;
+
 class Game {
   async boot() {
     const canvas = $('view'); let r; try { r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); } catch { return this.fail('This game needs WebGL 2. Turn on hardware acceleration in your browser settings, then reload.'); }

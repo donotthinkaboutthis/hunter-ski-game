@@ -6,7 +6,7 @@ from scipy import ndimage as nd
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from shapely.geometry import shape
-W0='/root/w/'; OUT='/home/user/hunter-ski-game/data/'
+W0='/root/w/'; OUT='/home/user/hunter-ski-game/mountains/hunter/data/'
 X0,Y0,W,H=562600,4671600,3000,2400
 def save(name,a,**k): Image.fromarray(a).save(OUT+name,**k); print(name,a.shape,os.path.getsize(OUT+name)//1024,'KB',flush=True)
 def pack16(name,h,lo,st):
@@ -79,7 +79,6 @@ for k in np.arange(12,900,8.):
 ter=1-np.clip((hard+1)/4,0,1); sunv=np.exp(-od)*nd.zoom(ter,4,order=1)
 b2=rast(lambda d,s:[d.polygon([tuple(q) for q in p],fill=255) for _,p in blds])
 for k in np.arange(1,14,1.): sunv=np.where(sh(b2,k)&~b2,np.minimum(sunv,.12),sunv)
-save('sun.jpg',np.uint8(np.clip(sunv,0,1)[::-1]*255),quality=82)
 # ---- trees: one per crown top
 sm=nd.gaussian_filter(np.where(np.repeat(np.repeat(bm|lm|(groom>.35),2,0),2,1),0,chm),1.3)
 pk=(sm==nd.maximum_filter(sm,size=7))&(sm>3)&(sm<38); iy,ix=np.nonzero(pk)

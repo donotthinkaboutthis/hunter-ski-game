@@ -2,7 +2,7 @@
 # hangs them on tree skeletons for the close-up models, then photographs those models for the distant forest.
 import bpy, numpy as np, math, json, sys, os
 from PIL import Image
-OUT='/home/user/hunter-ski-game/assets/'; TMP='/root/w/tree/'; os.makedirs(TMP,exist_ok=True); os.makedirs(OUT,exist_ok=True)
+OUT='/home/user/hunter-ski-game/mountains/hunter/trees/'; TMP='/root/w/tree/'; os.makedirs(TMP,exist_ok=True); os.makedirs(OUT,exist_ok=True)
 rng=np.random.default_rng(11); nrm=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
 def scene(w,h,sx,samples=24):
     bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=samples; s.render.use_persistent_data=True
