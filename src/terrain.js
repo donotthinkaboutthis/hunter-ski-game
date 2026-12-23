@@ -18,19 +18,26 @@ float groundH(vec2 p,float cell){ float m=min(min(p.x,p.y),min(3000.-p.x,2400.-p
   if(m<70.) return mix(farH(p),h,smoothstep(8.,70.,m));
   if(cell<1.5) h+=textureLod(uMask,p/vec2(3000.,2400.),0.).b*mogulShape(p); return h; }`;
 
-const N = 96, LEVELS = 11, C0 = .22;
+const N = 96, LEVELS = 11, C0 = .22, CUT = 32, TURN = 2 * Math.PI, FIRST = 5; // FIRST: rings drawn before the trees, the others wait until the trees hide part of them
 export class Terrain {
   constructor() {
-    const geo = hole => { const g = new THREE.BufferGeometry(), p = [], ix = [], s = 2 * N + 1; for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) p.push(i, 0, j);
-      const q = N / 2 - 1; for (let j = 0; j < 2 * N; j++) for (let i = 0; i < 2 * N; i++) { const a = i - N, b = j - N; if (hole && a >= -q && a < q && b >= -q && b < q) continue; const k = j * s + i; (i + j) & 1 ? ix.push(k, k + s, k + 1, k + 1, k + s, k + s + 1) : ix.push(k, k + s, k + s + 1, k, k + s + 1, k + 1); }
-      g.setAttribute('position', new THREE.Int16BufferAttribute(p, 3)); g.setIndex(ix); return g; };
-    const full = geo(false), ring = geo(true); this.group = new THREE.Group(); this.lv = [];
+    const s = 2 * N + 1, q = N / 2 - 1, p = [], full = [], cut = Array.from({ length: CUT }, () => []); for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) p.push(i, 0, j);
+    for (let j = 0; j < 2 * N; j++) for (let i = 0; i < 2 * N; i++) { const a = i - N, b = j - N, k = j * s + i, t = (i + j) & 1 ? [k, k + s, k + 1, k + 1, k + s, k + s + 1] : [k, k + s, k + s + 1, k, k + s + 1, k + 1]; full.push(...t); if (a >= -q && a < q && b >= -q && b < q) continue; cut[Math.floor((Math.atan2(a + .5, b + .5) / TURN + 1) * CUT) % CUT].push(...t); }
+    // the ring's triangles sorted by bearing, twice round, so that any slice of it is one run of the index buffer
+    const pos = new THREE.Int16BufferAttribute(p, 3), whole = new THREE.Uint16BufferAttribute(full, 1), ring = new THREE.Uint16BufferAttribute([...cut, ...cut].flat(), 1); this.at = [0]; for (const c of [...cut, ...cut]) this.at.push(this.at.at(-1) + c.length);
+    this.group = new THREE.Group(); this.lv = [];
     for (let l = 0; l < LEVELS; l++) {
-      const cell = C0 * 2 ** l, m = material({ vert: VERT, frag: FRAG, uniforms: { uCell: { value: cell }, uOrg: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } } });
-      const o = new THREE.Mesh(l ? ring : full, m); o.frustumCulled = false; o.renderOrder = 2 + l; this.group.add(o); this.lv.push({ cell, m });
+      const cell = C0 * 2 ** l, m = material({ vert: VERT, frag: FRAG, uniforms: { uCell: { value: cell }, uOrg: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } } }), g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(l ? ring : whole);
+      const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = l < FIRST ? .5 + l * .01 : 2 + l; this.group.add(o); this.lv.push({ cell, m, g });
     }
   }
-  update(p) { for (const l of this.lv) { const s = l.cell * 2; l.m.uniforms.uOrg.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); l.m.uniforms.uEye.value.set(p.x, p.z); } }
+  // of every ring only the slice between the bearings of the corners of the picture
+  update(cam) {
+    const p = cam.position, e = cam.matrixWorld.elements, ty = Math.tan(cam.fov * Math.PI / 360), tx = ty * cam.aspect, yaw = Math.atan2(-e[8], -e[10]); let lo = 0, hi = 0;
+    for (const a of [-tx, tx]) for (const b of [-ty, ty]) { const d = Math.atan2(a * e[0] + b * e[4] - e[8], a * e[2] + b * e[6] - e[10]) - yaw, w = d - TURN * Math.round(d / TURN); lo = Math.min(lo, w); hi = Math.max(hi, w); }
+    const k = Math.floor((yaw + lo - .08) / TURN * CUT), n = hi - lo > 2.8 ? CUT : Math.min(CUT, Math.ceil((yaw + hi + .08) / TURN * CUT) - k), i = ((k % CUT) + CUT) % CUT;
+    this.lv.forEach((l, j) => { const s = l.cell * 2; l.m.uniforms.uOrg.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); l.m.uniforms.uEye.value.set(p.x, p.z); if (j) l.g.setDrawRange(this.at[i], this.at[i + n] - this.at[i]); });
+  }
 }
 const VERT = HEIGHT + /* glsl */`
 uniform float uCell; uniform vec2 uOrg, uEye; out vec3 vP;
