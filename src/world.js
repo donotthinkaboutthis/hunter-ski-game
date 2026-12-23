@@ -131,3 +131,6 @@ function grain(n) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = (j * n + i) * 4, K = 1100; o[q] = clamp(127.5 + (g(i + 1, j) - g(i - 1, j)) * K, 0, 255); o[q + 1] = clamp(127.5 + (g(i, j + 1) - g(i, j - 1)) * K, 0, 255); o[q + 2] = clamp(127.5 + h[j * n + i] * 130, 0, 255); o[q + 3] = clamp(127.5 + v[j * n + i] * 130, 0, 255); }
   return o;
 }
+
+// meshes travel as base64 text, because some hosts will not serve raw binary files
+export const packed = async url => { const s = atob(await (await fetch(url)).text()), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };

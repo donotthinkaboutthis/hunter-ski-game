@@ -180,7 +180,7 @@ def portraits(T,ntile=(4096,2048)):
         bpy.data.objects.remove(o)
     return col,nor
 if __name__=='__main__':
-    T,meta,blob=build(); open(OUT+'trees.bin','wb').write(blob); json.dump(meta,open(OUT+'trees.json','w'))
+    T,meta,blob=build(); open(OUT+'trees.txt','wb').write(__import__('base64').b64encode(blob)); json.dump(meta,open(OUT+'trees.json','w'))
     if len(sys.argv)<2:
         col,nor=portraits(T); parts=lambda im:im
         c=bleed(col); c.save(OUT+'forest_color.webp',quality=86,method=4); n=bleed(nor).convert('RGB').resize((2048,1024),Image.LANCZOS); n.save(OUT+'forest_normal.webp',quality=82)

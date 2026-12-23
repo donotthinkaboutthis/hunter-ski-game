@@ -18,7 +18,10 @@ Then open http://localhost:8000. It needs WebGL 2 and hardware acceleration.
 | Space | Hold to crouch, release to jump. Hold in the air to grab |
 | Z / X | Backflip / frontflip |
 | C | Goggle view |
-| R | Restart, M sound, Esc pause |
+| R | Ride back up and restart |
+| M | Sound on or off |
+| F | Frame rate readout |
+| Esc | Pause |
 
 Gamepads and touch work too.
 

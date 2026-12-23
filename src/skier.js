@@ -1,12 +1,12 @@
 // The figure: skis planted on the snow, legs and arms solved from them, clothes skinned over the top.
 import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
-import { clamp, lerp, smooth } from './world.js';
+import { packed, clamp, lerp, smooth } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 let shared = null;
 export async function loadSkier() {
-  const [meta, bin] = await Promise.all([fetch('assets/skier.json').then(r => r.json()), fetch('assets/skier.bin').then(r => r.arrayBuffer())]);
+  const [meta, bin] = await Promise.all([fetch('assets/skier.json').then(r => r.json()), packed('assets/skier.txt')]);
   const J = {}; for (const k in meta.joints) J[k] = V(...meta.joints[k]);
   const parts = meta.parts.map(m => { let o = m.off; const take = (C, n) => { const a = new C(bin, o, n); o += (n * C.BYTES_PER_ELEMENT + 3) & ~3; return a; }, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(take(Float32Array, m.nv * 3), 3)); g.setAttribute('aN', new THREE.BufferAttribute(take(Int8Array, m.nv * 3), 3, true)); g.setAttribute('aO', new THREE.BufferAttribute(take(Uint8Array, m.nv), 1, true)); g.setAttribute('aI', new THREE.BufferAttribute(take(Uint8Array, m.nv * 4), 4)); g.setAttribute('aW', new THREE.BufferAttribute(take(Uint8Array, m.nv * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(take(Uint16Array, m.nt * 3), 1)); return { name: m.name, g }; });
   const front = n => /foot/.test(n) ? V(0, 1, 0) : V(0, 0, 1);

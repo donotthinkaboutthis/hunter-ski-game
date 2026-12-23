@@ -20,6 +20,7 @@ h2{font-size:clamp(34px,5vw,58px);line-height:1;font-weight:700;margin-bottom:18
 #hint{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);font-size:20px;font-weight:600;text-align:center;opacity:0;transition:opacity .4s}#hint.on{opacity:1}
 #touch{position:fixed;right:16px;bottom:120px;display:grid;gap:10px}#touch button{width:86px;height:60px;border-radius:12px;background:#0d2233a0;font-weight:700}
 #credit{position:fixed;left:clamp(20px,5vw,72px);right:16px;bottom:12px;font-size:13px;color:#eaf1f8;text-shadow:0 1px 3px #0b1b2e;transition:opacity .4s}#credit a{color:inherit}#credit.off{opacity:0;pointer-events:none}
+#fps{position:fixed;left:50%;top:8px;transform:translateX(-50%);padding:2px 10px;background:#0b1b2ecc;border-radius:6px;font-size:16px;font-variant-numeric:tabular-nums}
 #fail{position:fixed;inset:0;display:grid;place-content:center;padding:30px;text-align:center;background:#10233a;font-size:20px;white-space:pre-line}
 @media(max-width:700px){#lead{font-size:17px}#keys{display:none}#map{width:140px}#toast{white-space:normal;width:90%}#menu{padding-bottom:70px}#runs button{font-size:18px}}
 @media(max-height:680px){#menu{padding-bottom:58px;padding-top:12px}#title,#card{width:min(500px,100%)}#keys{font-size:15px;gap:6px 14px}#credit{font-size:12px;bottom:8px}#go{font-size:19px;padding:8px 28px}h1{font-size:46px}#lead{margin:8px 0 12px;font-size:16px}#runs button{min-height:40px;padding-block:2px}#keys{margin-top:12px}}

@@ -1,7 +1,7 @@
 // 144,000 surveyed trees. Near ones are full branch models, the rest are photographs of those models lit by the real sun.
 import * as THREE from '../vendor/three.module.js';
 import { material, U } from './light.js';
-import { SUN } from './world.js';
+import { packed, SUN } from './world.js';
 
 const load = (url, srgb, mip = true) => new Promise((ok, no) => new THREE.TextureLoader().load(url, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; ok(t); }, undefined, no));
 const NEAR = 62, FADE = 12, SIZE = 125;
@@ -15,7 +15,7 @@ export class Forest {
   constructor(world) { this.w = world; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group(); this.last = new THREE.Vector3(1e9, 0, 0); }
   async load(step) {
     const tk = p => p.then(v => (step(), v));
-    const [atlas, fc, fn, meta, bin] = await Promise.all([tk(load('assets/tree_atlas.webp', true)), tk(load('assets/forest_color.webp', true)), tk(load('assets/forest_normal.webp', false)), fetch('assets/trees.json').then(r => r.json()), tk(fetch('assets/trees.bin').then(r => r.arrayBuffer()))]);
+    const [atlas, fc, fn, meta, bin] = await Promise.all([tk(load('assets/tree_atlas.webp', true)), tk(load('assets/forest_color.webp', true)), tk(load('assets/forest_normal.webp', false)), fetch('assets/trees.json').then(r => r.json()), tk(packed('assets/trees.txt'))]);
     this.far(fc, fn); this.near(atlas, meta, bin);
   }
   far(fc, fn) {

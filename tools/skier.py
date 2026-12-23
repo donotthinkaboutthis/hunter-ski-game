@@ -134,4 +134,4 @@ def ski():
     if (n*(vv-V(0,.005,0)*1-vv*V(0,0,1)))[:,1].sum()<0: n=-n; vv=vv.reshape(-1,3,3)[:,::-1].reshape(-1,3)
     return vv,np.arange(len(vv)).reshape(-1,3),n
 v,f,n=ski(); z=np.zeros((len(v),4),int); emit('ski',v,f,n,np.ones(len(v)),z,z)
-open(OUT+'skier.bin','wb').write(blob); json.dump(meta,open(OUT+'skier.json','w')); print(len(blob)//1024,'KB')
+open(OUT+'skier.txt','wb').write(__import__('base64').b64encode(blob)); json.dump(meta,open(OUT+'skier.json','w')); print(len(blob)//1024,'KB')
