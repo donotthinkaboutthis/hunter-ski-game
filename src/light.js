@@ -7,6 +7,7 @@ export const U = { // uniforms shared by reference between all materials
   uSun: { value: SUN }, uL: { value: Array.from({ length: 18 }, () => new THREE.Vector3()) }, uTime: { value: 0 }, uSunMap: { value: null }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector3() },
   uSlope: { value: null }, uMask: { value: null }, uLane: { value: null }, uGrain: { value: null }, uHeight: { value: null }, uFarHeight: { value: null }, uMidHeight: { value: null }, uMid: { value: null }, uTone: { value: null }, uFarHills: { value: null },
   uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() }, uLamp: { value: null }, uGust: { value: 0 },
+  uPark: { value: null }, uParkB: { value: (M.parks ?? []).map(() => new THREE.Vector4()) }, uParkV: { value: (M.parks ?? []).map(() => 0) }, uParkS: { value: new THREE.Vector2(1, 1) },
 };
 // the light of the hour and the weather, filled in by hours.js. K holds switches and amounts
 export const LIGHT = 'uniform vec3 uL[18];\n' + ['SUNC', 'AMB0', 'AMB1', 'BNC0', 'BNC1', 'TOP', 'AIR', 'MIST', 'SKY0', 'SKY1', 'LOW', 'CLOUD', 'FOG'].map((n, i) => `#define ${n} uL[${i}]\n`).join('') + ['DECK', 'FOGD', 'MISTK', 'DIRECT', 'NIGHT', 'LAMPK', 'FRESH', 'WIND', 'CLEAR', 'GLOW', 'WARM', 'PIXK'].map((n, i) => `#define ${n} uL[${13 + (i / 3 | 0)}].${'xyz'[i % 3]}\n`).join('');

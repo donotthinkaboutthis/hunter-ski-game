@@ -41,7 +41,7 @@ export class World {
   async load(step) {
     const track = p => p.then(v => { step(); return v; });
     const [hp, mp, fp, rp, cp, tp, info] = await Promise.all([...['height.png', 'mask.png', 'far_height.png', 'mid_height.png'].map(f => track(png(M.data + f))), track(pixels(M.data + 'cover.webp')), track(png(M.data + 'trees.png')), track(fetch(M.data + 'mountain.json').then(r => r.json()))]);
-    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info;
+    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; { const n = (M.parks ?? []).flatMap(p => p.lines.map(l => l.n)); for (const t of info.trails) t.park = n.includes(t.n); }
     this.mid = rp.ch === 1 ? rp.d : rp.d.filter((_, i) => i % 4 === 0);
     // one sheet: tree cover at 10 m, then the tone of the woods at 20 m beside the cover of the outer square
     const R = MID.n, half = R / 2, cv = this.cover = new Uint8Array(R * R), tn = this.tone = new Uint8Array(half * half), fc = this.farCover = new Uint8Array(half * half); for (let i = 0; i < R * R; i++) cv[i] = cp.d[i * 4]; for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const k = ((R + j) * R + i) * 4; tn[j * half + i] = cp.d[k]; fc[j * half + i] = cp.d[k + half * 4]; }
