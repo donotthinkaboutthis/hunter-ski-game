@@ -11,29 +11,30 @@
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 <div id="hud" hidden>
   <div id="speed"><b id="mph">0</b><span>mph</span></div>
-  <div id="clock"><b id="time">0:00.0</b><span id="alt"></span></div>
+  <div id="clock"><b id="time">0:00.0</b><span id="alt"></span><div id="tally"><p id="tScore" hidden><b>0</b> points</p><p id="tCoin" hidden><i></i><b>0</b></p><p id="tHit" hidden><i></i><b>0</b></p></div></div>
   <div id="trail"><canvas id="sym" width="64" height="64"></canvas><span id="tname"></span></div>
   <canvas id="map" aria-hidden="true"></canvas>
+  <div id="lock" hidden><i></i></div>
+  <div id="aim" hidden></div>
   <div id="toast" role="status"><b></b><span></span></div>
   <div id="hint"></div>
   <button id="bPause" aria-label="Pause">II</button>
 </div>
-<div id="touch" hidden><button data-k="jump">Jump</button><button data-k="brake">Brake</button><button data-k="tuck">Tuck</button></div>
+<div id="touch" hidden><button data-k="style">Style</button><button data-k="jump">Jump</button><button data-k="fire" hidden>Fire</button><button data-k="brake">Brake</button><button data-k="tuck">Tuck</button></div>
 <main id="menu">
   <section id="title">
     <h1>Hunter Mountain</h1>
     <p id="lead">Ride the real front side, from the top of the Kaatskill Flyer to the base lodge. Every trail, lift and tree line comes from survey data.</p>
     <div id="load"><i></i><span>Loading the mountain</span></div>
-    <div id="ride" hidden>
-      <div class="pick" role="group" aria-label="Skis or snowboard"><button data-kind="ski">Skis</button><button data-kind="board">Snowboard</button></div>
-      <div class="pick" id="stance" role="group" aria-label="Snowboard stance"><button data-goofy="0" title="Left foot forward">Regular</button><button data-goofy="1" title="Right foot forward">Goofy</button></div>
+    <div id="pick" hidden>
+      <div id="runs" role="group" aria-label="Choose a trail"></div>
+      <div id="opts" role="group" aria-label="Options"></div>
     </div>
-    <div id="runs" hidden role="group" aria-label="Choose a trail"></div>
     <button id="go" hidden>Drop in</button>
     <dl id="keys" hidden></dl>
   </section>
   <section id="card" hidden>
-    <div id="sum"><h2 id="ch"></h2><dl id="stats"></dl><div class="row"><button id="again"></button><button id="redo" class="quiet" hidden>Start again</button><button id="other" class="quiet">Pick another trail</button></div></div>
+    <div id="sum"><h2 id="ch"></h2><dl id="stats"></dl><div id="optsHere"></div><div class="row"><button id="again"></button><button id="redo" class="quiet" hidden>Start again</button><button id="other" class="quiet">Pick another trail</button></div></div>
     <div id="help" hidden>
       <h3>How to ride</h3>
       <table id="ctl"></table>

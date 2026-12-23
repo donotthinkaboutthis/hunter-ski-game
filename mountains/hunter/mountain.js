@@ -18,8 +18,8 @@ export const M = {
     { n: 'Belt Parkway', d: 'intermediate', about: 'The long cruiser', path: ['Belt Parkway', 'The Battery'] },
     { n: 'Hellgate', d: 'advanced', about: 'Straight down the middle', path: ['Hellgate', 'Times Square', 'Broadway', 'Kennedy Drive', 'Fifth Avenue'] },
     { n: 'The Cliff', d: 'advanced', about: 'Over the ledges', path: ['The Cliff', 'Bleecker Street', "Racer's Edge", 'The Battery'] },
-    { n: 'Park Avenue', d: 'park', about: 'The terrain park: jumps, boxes and rails', path: ['Park Avenue'] },
     { n: 'K27', d: 'expert', about: 'Moguls, and steep', path: ['Upper K27', 'Lower K27', 'Gateway', 'Park Avenue'] },
+    { n: 'Park Avenue', d: 'park', about: 'The terrain park: jumps, boxes and rails', path: ['Park Avenue'] },
   ],
   // Both parks stand where the mountain runs them (huntermtn.com and OpenStreetMap). What stands in them changes all winter, so the order and the
   // sizes here are a guess. A feature: kind, metres down the line, metres to the right of it, then length for rails or scale for jumps
