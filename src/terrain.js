@@ -1,7 +1,7 @@
 // Snow: a clipmap of nested grids that follows the skier. The vertex shader reads the same B-spline the physics rides on.
 import * as THREE from '../vendor/three.module.js';
 import { material, U } from './light.js';
-import { FAR, MID, W, H, NX, NZ, CELL } from './world.js';
+import { M, FAR, MID, W, H, NX, NZ, CELL } from './world.js';
 import { PARK } from './park.js';
 
 export const HEIGHT = /* glsl */`
@@ -20,34 +20,48 @@ float groundH(vec2 p,float cell){ float m=min(min(p.x,p.y),min(${W}.-p.x,${H}.-p
   if(m<70.) return mix(farH(p),h,smoothstep(8.,70.,m));
   if(cell<1.5) h+=textureLod(uMask,p/vec2(${W}.,${H}.),0.).b*mogulShape(p); if(cell<5.) h+=park(p).x; return h; }`;
 
-const N = 96, LEVELS = 11, C0 = .22, CUT = 32, TURN = 2 * Math.PI, FIRST = 5; // FIRST: rings drawn before the trees, the others wait until the trees hide part of them
+const N = 96, C0 = .22, LEVELS = Math.ceil(Math.log2(FAR.size / 2 / (C0 * N))) + 1, CUT = 32, TURN = 2 * Math.PI, FIRST = 5, // FIRST: rings drawn before the trees, the others wait until the trees hide part of them
+  FINE = M.jagged ?? 99; // from this ring on, twice as many triangles: sharp ridges need them
 export class Terrain {
   constructor() {
-    const s = 2 * N + 1, q = N / 2 - 1, p = [], full = [], cut = Array.from({ length: CUT }, () => []); for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) p.push(i, 0, j);
+    this.group = new THREE.Group(); this.lv = []; const near = this.grid(N, N / 2 - 1), far = FINE < LEVELS ? this.grid(2 * N, N - 3) : null;
+    for (let l = 0; l < LEVELS; l++) {
+      const fine = l >= FINE, k = fine ? far : near, cell = C0 * 2 ** l / (fine ? 2 : 1), m = material({ vert: VERT, frag: FRAG, uniforms: { uCell: { value: cell }, uN: { value: fine ? 2 * N : N }, uOrg: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } } }), g = new THREE.BufferGeometry(); g.setAttribute('position', k.pos); g.setIndex(l ? k.ring : k.whole);
+      const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = l < FIRST ? .5 + l * .01 : 2 + l; this.group.add(o); this.lv.push({ cell, m, g, at: k.at });
+    }
+  }
+  // a square of n cells each way with a hole of q in the middle
+  grid(N, q) {
+    const s = 2 * N + 1, p = [], full = [], cut = Array.from({ length: CUT }, () => []); for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) p.push(i, 0, j);
     for (let j = 0; j < 2 * N; j++) for (let i = 0; i < 2 * N; i++) { const a = i - N, b = j - N, k = j * s + i, t = (i + j) & 1 ? [k, k + s, k + 1, k + 1, k + s, k + s + 1] : [k, k + s, k + s + 1, k, k + s + 1, k + 1]; full.push(...t); if (a >= -q && a < q && b >= -q && b < q) continue; cut[Math.floor((Math.atan2(a + .5, b + .5) / TURN + 1) * CUT) % CUT].push(...t); }
     // the ring's triangles sorted by bearing, twice round, so that any slice of it is one run of the index buffer
-    const pos = new THREE.Int16BufferAttribute(p, 3), whole = new THREE.Uint16BufferAttribute(full, 1), ring = new THREE.Uint16BufferAttribute([...cut, ...cut].flat(), 1); this.at = [0]; for (const c of [...cut, ...cut]) this.at.push(this.at.at(-1) + c.length);
-    this.group = new THREE.Group(); this.lv = [];
-    for (let l = 0; l < LEVELS; l++) {
-      const cell = C0 * 2 ** l, m = material({ vert: VERT, frag: FRAG, uniforms: { uCell: { value: cell }, uOrg: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } } }), g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(l ? ring : whole);
-      const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = l < FIRST ? .5 + l * .01 : 2 + l; this.group.add(o); this.lv.push({ cell, m, g });
-    }
+    const I = s * s > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute, at = [0]; for (const c of [...cut, ...cut]) at.push(at.at(-1) + c.length); return { pos: new THREE.Int16BufferAttribute(p, 3), whole: N === 96 ? new I(full, 1) : null, ring: new I([...cut, ...cut].flat(), 1), at };
   }
   // of every ring only the slice between the bearings of the corners of the picture
   update(cam) {
     const p = cam.position, e = cam.matrixWorld.elements, ty = Math.tan(cam.fov * Math.PI / 360), tx = ty * cam.aspect, yaw = Math.atan2(-e[8], -e[10]); let lo = 0, hi = 0;
     for (const a of [-tx, tx]) for (const b of [-ty, ty]) { const d = Math.atan2(a * e[0] + b * e[4] - e[8], a * e[2] + b * e[6] - e[10]) - yaw, w = d - TURN * Math.round(d / TURN); lo = Math.min(lo, w); hi = Math.max(hi, w); }
     const k = Math.floor((yaw + lo - .08) / TURN * CUT), n = hi - lo > 2.8 ? CUT : Math.min(CUT, Math.ceil((yaw + hi + .08) / TURN * CUT) - k), i = ((k % CUT) + CUT) % CUT;
-    this.lv.forEach((l, j) => { const s = l.cell * 2; l.m.uniforms.uOrg.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); l.m.uniforms.uEye.value.set(p.x, p.z); if (j) l.g.setDrawRange(this.at[i], this.at[i + n] - this.at[i]); });
+    this.lv.forEach((l, j) => { const s = l.cell * 2; l.m.uniforms.uOrg.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); l.m.uniforms.uEye.value.set(p.x, p.z); if (j) l.g.setDrawRange(l.at[i], l.at[i + n] - l.at[i]); });
   }
 }
 const VERT = HEIGHT + /* glsl */`
-uniform float uCell; uniform vec2 uOrg, uEye; out vec3 vP;
-void main(){ vec2 g=position.xz, p=uOrg+g*uCell; vec2 q=abs(p-uEye)/(uCell*${N}.); float k=smoothstep(.72,.93,max(q.x,q.y));
+uniform float uCell, uN; uniform vec2 uOrg, uEye; out vec3 vP;
+void main(){ vec2 g=position.xz, p=uOrg+g*uCell; vec2 q=abs(p-uEye)/(uCell*uN); float k=smoothstep(.72,.93,max(q.x,q.y));
   vec2 odd=mod(abs(g),2.); vec2 pe=p-odd*uCell*sign(g+.001); // slide odd vertices on to the coarser grid at the rim
   float h=groundH(p,uCell); if(k>0.){ h=mix(h,groundH(pe,uCell*2.),k); p=mix(p,pe,k); }
   vP=vec3(p.x,h,p.y); vec4 v=viewMatrix*vec4(vP,1.); gl_Position=projectionMatrix*v; }`;
 
+// the high ridges: grey and rust brown gneiss that the wind keeps clean, snow in its cracks and on every ledge
+const HILL = `float stp=length(sl), g=.5*n1*k1+.6*n2*k2+.45*n3, c=k.x+.10*n1*k1+.08*n2*k2, con=smoothstep(.62,.86,c), rock=(1.-smoothstep(.20,.44,c+.22*g-.10*smoothstep(.55,1.1,stp)))*(1.-con), opn=0., tone=k.y;`;
+const ROCKY = /* glsl */`
+float rockMask(vec2 p,float rk,float fp,float st,float cav){ float k0=ow(.5,fp), k1=ow(2.,fp), k2=ow(7.,fp); float n=(vn(p/.45)-.5)*k0*.55+(vn(p/1.7+3.)-.5)*k1*.9+(vn(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)/6.3)-.5)*k2*.8; n+=(vn(p/19.+5.)-.5)*ow(19.,fp)*.55+(vn(p/47.+9.)-.5)*ow(47.,fp)*.35; float w=.07+.05*min(fp,4.); return smoothstep(.5-w,.5+w,rk*1.12+n*.62*(1.-abs(2.*rk-1.)*.55)-.04); }
+vec3 rockLit(vec2 p,vec2 sl,vec3 rd,float t,float fp,float vis,float ao){
+  float k0=ow(.35,fp), k1=ow(1.6,fp), k2=ow(6.,fp); vec2 w=vec2(.92*p.x+.39*p.y,-.39*p.x+.92*p.y); vec4 a=gr(p/3.1), b=gr(w/.83+.3), e=gr(w.yx/11.+.7);
+  float cr=1.-smoothstep(.0,.10,abs(vn(p*vec2(.55,1.5)+3.*vn(p/2.6))-.5)), ck=1.-smoothstep(.0,.07,abs(vn(p.yx*vec2(1.9,.8)+7.)-.5)); vec2 s=sl+(a.xy*2.6*k1+b.xy*1.7*k0+e.xy*2.2*k2);
+  vec3 N=normalize(vec3(-s.x,1.,-s.y)), alb=ROCKA(a.z*.9*k1+e.z*.8*k2+b.w*.4*k0); alb*=1.-.55*max(cr*k1,ck*k0*.7); float dust=smoothstep(.62,.92,N.y+.16*b.z*k0+.08*a.w)*.75; alb=mix(alb,SNOWA*.95,dust);
+  return sunShade(N,alb,rd,.02,dust,.03,14.,.004)*vis+alb*skyAmb(N)*ao*mix(.85,1.,dust); }
+`;
 const FRAG = /* glsl */`
 in vec3 vP; uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
 ${PARK}
@@ -58,6 +72,7 @@ float ow(float l,float w){ return 1.-smoothstep(.25*l,.7*l,w); }
 float glitter(vec3 P,vec3 N,vec3 Hv,float fp){ float lv=log2(max(fp,.0016)/.0016),l0=floor(lv),f=lv-l0,s=0.;
   for(int k=0;k<2;k++){ float c=.0040*exp2(l0+float(k)); vec2 cell=mod(P.xz,64.)/c, i=floor(cell), u=fract(cell)-.5; float a=h21(i+l0*17.+float(k)*5.)*TAU, r=.85*sqrt(h21(i.yx*1.31+7.+l0));
     s+=(k==0?1.-f:f)*(1.-smoothstep(.02,.25,dot(u,u)))*smoothstep(.9975,.9998,dot(normalize(N+r*vec3(cos(a),.25*sin(a*3.),sin(a))),Hv)); } return s; }
+${M.rocky ? 'vec3 ROCKA(float n){ vec3 c=mix(vec3(.080,.075,.071),vec3(.215,.198,.177),sat(.5+.55*n)); return mix(c,vec3(.19,.130,.085),.30*smoothstep(.1,.8,-n)); }' : ''}
 float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
 // the hills beyond the survey. Where woods, spruce and fields are, and how light each stand is, comes from a Sentinel-2 view of 8 February 2026.
 // The grain of the crowns is noise on a lattice that never repeats, and each octave leaves before it is finer than a pixel.
@@ -67,15 +82,15 @@ void hills(vec2 p,out vec2 sl,out vec4 kind,out float sun){
 vec3 hillLit(vec2 p,vec2 sl,vec4 k,float sun,float t){
   float fp=max(length(dFdx(p)),length(dFdy(p))); vec2 sd=normalize(uSun.xz), q=vec2(dot(p,vec2(-sd.y,sd.x)),dot(p,sd));
   float n1=vn(p/7.3)-.5, n2=vn(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)/19.)-.5, n3=vn(vec2(.6*p.x-.8*p.y,.8*p.x+.6*p.y)/67.)-.5, k0=1.-smoothstep(.6,3.,fp), k1=1.-smoothstep(2.5,10.,fp), k2=1.-smoothstep(7.,28.,fp);
-  float c=k.x+.16*n1*k1+.14*n2*k2, con=smoothstep(.56,.84,c), opn=1.-smoothstep(.16,.34,c), tone=k.y;
+  ${M.rocky ? HILL : 'float c=k.x+.16*n1*k1+.14*n2*k2, con=smoothstep(.56,.84,c), opn=1.-smoothstep(.16,.34,c), tone=k.y;'}
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y)); float nl=max(dot(N,uSun),0.); vec3 amb=skyAmb(N);
-  vec3 snow=SNOWA*clamp(.74*exp((tone-.5)*2.4),.16,.98)*(SUNC*nl*sun+amb);
+  vec3 snow=SNOWA*clamp(${M.rocky ? '.93*exp((tone-.5)*1.5),.30,1.' : '.74*exp((tone-.5)*2.4),.16,.98'})*(SUNC*nl*sun+amb);
   // woods from afar are bark and needles, close by they are snow striped with the shadows of trunks
-  vec3 wood=mix(vec3(.158,.143,.137),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*mix(2.1,.92,sun); // in shade the snow between the trunks does the lighting
+  vec3 wood=mix(vec3(${M.rocky ? '.062,.068,.064' : '.158,.143,.137'}),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*mix(2.1,.92,sun); // in shade the snow between the trunks does the lighting
   float dap=mix(.42,smoothstep(.40,.72,vn(vec2(q.x/1.5,q.y/16.))),k0)*mix(1.,.45,con); vec3 flr=SNOWA*mix(.86,.60,con)*(1.-.25*smoothstep(-.1,.4,n1))*(SUNC*nl*sun*dap+amb*mix(.80,.55,con));
-  return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); }
+  ${M.rocky ? 'vec3 st=ROCKA(n1*k1+.6*n2*k2+n3)*exp((tone-.5)*1.4)*(SUNC*nl*sun+amb); snow=mix(snow,st,rock); return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,1.-con); }' : 'return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); }'}
 float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.16; }
-void main(){
+${M.rocky ? ROCKY : ''}void main(){
   vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec2 p=vP.xz; float fp=t*uPix/max(.12,abs(rd.y)*.6+.4*.5);
   float edge=min(min(p.x,p.y),min(${W}.-p.x,${H}.-p.y)), ins=smoothstep(8.,70.,edge); vec2 u=p/vec2(${W}.,${H}.); vec2 hs; vec4 hk; float hsun; hills(p,hs,hk,hsun);
   vec3 sN=texture(uSlope,u).xyz, sl3=mix(vec3(hs,0.),sN,ins); vec2 sl=sl3.xy; vec3 mk=ins>0.?texture(uMask,u).rgb:vec3(0.,.6,0.); mk*=ins; float groom=mk.r*(1.-mk.b), can=mk.g;
@@ -107,6 +122,7 @@ void main(){
   vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.90,.95,1.)*ao+alb*lamps(vP,N,0.)*ao;
   if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
   col=c;
+  ${M.rocky ? 'float rk=ins>0.?(1.-texture(uMask,u).a)*ins:0.; if(rk>.02&&ins>0.) col=mix(col,rockLit(p,sl3.xy,rd,t,fp,vis,ao),rockMask(p,rk,fp,length(sl3.xy),cav));' : ''}
   float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); if(far>0.) col=mix(col,hillLit(p,hs,hk,hsun,t),far);
   if(WIND>.5&&t<260.){ vec2 q=vec2(dot(p,vec2(.86,.5))-uTime*11.,dot(p,vec2(-.5,.86))); float s=smoothstep(.45,.95,vn(q*vec2(.10,.9))*.6+vn(q*vec2(.33,2.7)+7.)*.5); col=mix(col,FOG*1.22,s*.60*smoothstep(3.,16.,t)*(1.-smoothstep(120.,260.,t))); } // snow blown along the ground
   outC=vec4(air(col,cameraPosition,rd,t),1.); }`;

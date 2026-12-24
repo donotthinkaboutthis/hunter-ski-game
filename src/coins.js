@@ -12,7 +12,7 @@ export class Coins {
   around(x, z) { const o = []; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const l = this.hash.get((x >> 3) + i + ((z >> 3) + j) * 4096); if (l) o.push(...l); } return o; }
   put(x, y, z, big, set) { const c = { x, y, z, big, got: false, set }; this.all.push(c); const k = this.key(x, z), l = this.hash.get(k); l ? l.push(c) : this.hash.set(k, [c]); }
   // open snow with nothing standing in it, and no other coins close by
-  free(x, z, set) { const w = this.w; return x > 75 && z > 75 && x < W - 75 && z < H - 75 && w.sample(0, x, z) > .6 && w.park.height(x, z) < .05 && !w.obstacles(x, z, 2.4, []).some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + 1.5) && !this.around(x, z).some(c => c.set !== set && Math.hypot(c.x - x, c.z - z) < 7); }
+  free(x, z, set) { const w = this.w; return x > 75 && z > 75 && x < W - 75 && z < H - 75 && w.open(x, z) > .6 && w.park.height(x, z) < .05 && !w.obstacles(x, z, 2.4, []).some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + 1.5) && !this.around(x, z).some(c => c.set !== set && Math.hypot(c.x - x, c.z - z) < 7); }
   // the same coins every time: a pattern of a few, a gap, the next pattern, and now and then a big one off to the side
   lay() {
     let s = 4711, set = 0; const w = this.w, rnd = () => (s = s * 16807 % 2147483647) / 2147483647, lift = .95;

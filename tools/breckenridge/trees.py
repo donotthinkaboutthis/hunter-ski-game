@@ -18,9 +18,9 @@ strip = lambda u, k, _: np.stack([(k + np.clip(u[:, 0], 0, 1) * .96 + .02) * .25
 def spruce(seed, R, H=18., thin=1.):
     r = np.random.default_rng(seed); b = B(); z = np.linspace(0, 1, 9); bend = r.normal(0, .07, (9, 2)).cumsum(0) * .22; bend[0] = 0; P = np.c_[bend, z * H]; quadBark(b, P, .19 * (1 - z * .97) + .010, 1., 7, 0, at=strip); n = int(270 * thin); base = r.uniform(.015, .06)
     for i in range(n):
-        t = base + (1 - base) * ((i + .5) / n) ** .90; k = (t - base) / (1 - base); L = (R * (1 - k) ** .80 * (.80 + .20 * min(1, k * 9)) + .20) * r.uniform(.66, 1.20); az = i * 2.39996 + r.normal(0, .4); el = -.52 + 1.0 * k ** 1.35 + r.normal(0, .10)
-        o = np.array([np.interp(t, z, P[:, 0]), np.interp(t, z, P[:, 1]), t * H]); d = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]); card(b, o, d, Z, L * 1.08, L * r.uniform(.85, 1.15) + .22, .26 * (1 - k) + .04, r.uniform(.80, 1.12), o - [0, 0, L * .5], 0, 3, r.uniform(.5, .95), r.random() < .5)
-    for a in (0, 2.1, 4.2): card(b, np.array([P[-1, 0], P[-1, 1], H * .945]), np.array([math.cos(a) * .16, math.sin(a) * .16, 1]), np.array([math.cos(a + 1.5), math.sin(a + 1.5), .1]), H * .066, .34, 0, 1., P[-1] - Z, 0, 2, .2)
+        t = base + (1 - base) * ((i + .5) / n) ** .90; k = (t - base) / (1 - base); L = (R * (1 - k) ** .86 * (.80 + .20 * min(1, k * 9)) + .19 * (1 - k) ** .6 + .035) * r.uniform(.66, 1.20); az = i * 2.39996 + r.normal(0, .4); el = -.52 + 1.0 * k ** 1.35 + .55 * max(0, (k - .86) / .14) + r.normal(0, .10)  # the last whorls point up into the leader
+        o = np.array([np.interp(t, z, P[:, 0]), np.interp(t, z, P[:, 1]), t * H]); d = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]); card(b, o, d, Z, L * 1.08, L * r.uniform(.85, 1.15) + .20 * (1 - k) ** .7 + .02, .26 * (1 - k) + .04, r.uniform(.80, 1.12), o - [0, 0, L * .5], 0, 3, r.uniform(.5, .95), r.random() < .5)
+    for a in (0, 2.1, 4.2): card(b, np.array([P[-1, 0], P[-1, 1], H * .965]), np.array([math.cos(a) * .05, math.sin(a) * .05, 1]), np.array([math.cos(a + 1.5), math.sin(a + 1.5), .1]), H * .046, .11, 0, 1., P[-1] - Z, 0, 2, .2)
     return b
 
 
@@ -64,8 +64,8 @@ def aspenBark():
 
 def atlas():
     A = Image.new('RGBA', (2048, 2048)); big = lambda im: bleed(im.resize((984, 984), Image.LANCZOS))
-    A.paste(big(spray(needleSpray, 5, 'spruce.png', snowy=.62, clump=.62, green=((.020, .046, .030), (.036, .060, .032)))), (20, 20))
-    A.paste(big(spray(needleSpray, 6, 'pine.png', snowy=.50, clump=.55, long=(.030, .050), fine=520, gap=.064, wide=.0021, green=((.040, .066, .022), (.066, .086, .030)))), (1044, 20))
+    A.paste(big(spray(needleSpray, 5, 'spruce.png', snowy=.40, clump=.66, green=((.018, .042, .027), (.034, .057, .031)))), (20, 20))
+    A.paste(big(spray(needleSpray, 6, 'pine.png', snowy=.30, clump=.60, long=(.030, .050), fine=520, gap=.064, wide=.0021, green=((.040, .066, .022), (.066, .086, .030)))), (1044, 20))
     A.paste(bark(0).resize((512, 1024)), (0, 1024)); A.paste(aspenBark().resize((512, 1024)), (512, 1024)); A.paste(big(spray(twigSpray, 8, 'twig.png', snowy=.30)), (1044, 1044)); A.save(TMP + 'atlas.png'); A.save(OUT + 'tree_atlas.webp', quality=88, method=4)
 
 

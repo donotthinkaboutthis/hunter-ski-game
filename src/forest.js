@@ -7,7 +7,8 @@ import { material, U } from './light.js';
 import { M, packed, W, H, MID, clamp, smooth } from './world.js';
 
 const load = (url, srgb, mip = true) => new Promise((ok, no) => new THREE.TextureLoader().load(url, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; ok(t); }, undefined, no));
-const NEAR = 62, FADE = 12, SIZE = 125, STANDS = 6200, SWAP = 560, WOODS = M.woods, ROWS = Math.max(...WOODS.map(k => k.row)) + 1;
+// INNER: on a big mountain single trees of the survey give way to stands from here on too
+const NEAR = 62, FADE = 12, SIZE = 125, STANDS = 6200, SWAP = 560, INNER = M.inner ?? 0, WOODS = M.woods, ROWS = Math.max(...WOODS.map(k => k.row)) + 1;
 export const ROW = 2048; // trees per line of the texture that holds them all
 const TREELIT = /* glsl */`
 vec3 treeLit(vec3 alb,vec3 N,vec3 P,vec3 rd,float hf,float shade,float leaf,float vis){
@@ -26,9 +27,9 @@ export class Forest {
   card(fc, fn, o) {
     return material({ uniforms: { uC: { value: fc }, uNm: { value: fn }, uAt: { value: null }, uLook: { value: null }, uEye: { value: new THREE.Vector3() } }, alphaToCoverage: true, side: THREE.DoubleSide,
       vert: /* glsl */`in uint aI; uniform sampler2D uAt,uLook,uMid; uniform vec3 uEye; out vec2 vU; out vec3 vP,vR,vF; flat out vec4 vM; flat out float vT,vS; out float vHf;
-      void main(){ int id=int(aI&0xFFFFFu); ivec2 at=ivec2(id%${ROW},id/${ROW}); vec4 aT=texelFetch(uAt,at,0), aS=texelFetch(uLook,at,0); float grow=1.+float(aI>>20)*.001;
+      void main(){ int id=int(aI&0x1FFFFFu); ivec2 at=ivec2(id%${ROW},id/${ROW}); vec4 aT=texelFetch(uAt,at,0), aS=texelFetch(uLook,at,0); float grow=1.+float(aI>>21)*.001;
         vec3 b=aT.xyz; vec2 to=normalize(cameraPosition.xz-b.xz); vec3 r=vec3(to.y,0.,-to.x); float H=aT.w, seed=h21(b.xz);
-        float tile=floor(seed*8.), flip=fract(seed*97.)<.5?-1.:1., row=aS.x*${o.rows - 1}.; float hv=position.y; vHf=hv;
+        float tile=floor(seed*8.), flip=fract(seed*97.)<.5?-1.:1., row=floor(aS.x*${o.rows - 1}.+.5); float hv=position.y; vHf=hv;
         float wide=mix(1.12,1.,aS.x)*mix(${o.wide ?? '.92'},1.18,fract(seed*31.));
         // spruces turn a little towards you when seen from high above, so the crowns do not flatten
         vec3 P=b+r*position.x*${o.half}*H*grow*wide+vec3(0.,(hv*1.06-.02)*H,0.);
@@ -64,8 +65,8 @@ export class Forest {
   far(fc, fn) {
     const { w } = this, T = w.tree, cells = new Map(), out = (x, z) => x < 0 || z < 0 || x >= W || z >= H; let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < w.nTree; i++) { const x = T.x[i], z = T.z[i], k = out(x, z) ? 1e5 + ((x + 1000) / 280 | 0) + ((z + 1000) / 280 | 0) * 64 : (x / SIZE | 0) + (z / SIZE | 0) * 64; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); }
-    const o = { rows: ROWS, half: '.265', leaf: M.leaf, w: 4096, h: 2048, fade: `smoothstep(${NEAR - FADE}.,${NEAR}.,d)` },
-      near = this.near0 = this.set(this.card(fc, fn, o), { reach: q => 420 + 480 * q, most: 2.6 }), belt = this.set(this.card(fc, fn, { ...o, fade: o.fade + `*(1.-smoothstep(${SWAP + 20}.,${SWAP + 90}.,d))` }), { reach: () => 900, most: 1, to: SWAP + 90 });
+    const o = { rows: ROWS, half: '.265', leaf: M.leaf, w: 4096, h: 2048, fade: `smoothstep(${NEAR - FADE}.,${NEAR}.,d)`, ...M.cards },
+      near = this.near0 = this.set(this.card(fc, fn, INNER ? { ...o, fade: o.fade + `*(1.-smoothstep(${INNER + 40}.,${INNER + 160}.,d))` } : o), { reach: q => 420 + 480 * q, most: 2.6, to: INNER ? INNER + 160 : 1e9 }), belt = this.set(this.card(fc, fn, { ...o, fade: o.fade + `*(1.-smoothstep(${SWAP + 20}.,${SWAP + 90}.,d))` }), { reach: () => 900, most: 1, to: SWAP + 90 });
     for (const [key, a] of cells) {
       for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
       const t = new Float32Array(a.length * 4), s = new Uint8Array(a.length * 4); a.forEach((i, n) => { const x = T.x[i], z = T.z[i]; t.set([x, T.y[i], z, T.h[i]], n * 4); s.set([WOODS[T.k[i]].row / (ROWS - 1) * 255, w.dense(x, z) * 255, out(x, z) ? 255 * clamp(w.toneAt(x, z), .4, .8) : 153, out(x, z) ? 0 : 212], n * 4); });
@@ -74,14 +75,24 @@ export class Forest {
   }
   stands(cc, cn) {
     const { w } = this, S = 20, C = 500; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, a = [], b = [];
-    const set = this.set(this.card(cc, cn, { rows: 3, half: '1.06', w: 2048, h: 384, wide: '.62', gain: 'mix(1.25,2.0,aS.x)', twig: '.30', fade: `smoothstep(${SWAP}.,${SWAP + 70}.,d)*(1.-smoothstep(${STANDS - 900}.,${STANDS}.,d))` }), { reach: q => 1500 + 1500 * q, most: 2, from: SWAP, to: STANDS, pad: 20 });
+    const set = this.set(this.card(cc, cn, { rows: 3, half: '1.06', w: 2048, h: 384, wide: '.62', gain: 'mix(1.25,2.0,aS.x)', twig: '.30', ...M.standCards, fade: `smoothstep(${SWAP}.,${SWAP + 70}.,d)*(1.-smoothstep(${STANDS - 900}.,${STANDS}.,d))` }), { reach: q => 1500 + 1500 * q, most: 2, from: SWAP, to: STANDS, pad: 20 });
+    if (INNER) this.inner(this.set(this.card(cc, cn, { rows: 3, half: '1.06', w: 2048, h: 384, wide: '.62', twig: '.30', ...M.standCards, fade: `smoothstep(${INNER}.,${INNER + 120}.,d)*(1.-smoothstep(${STANDS - 900}.,${STANDS}.,d))` }), { reach: q => 2300 + 1500 * q, most: 2, from: INNER, to: STANDS, pad: 20 }), rnd);
     const x0 = Math.max(MID.x0 + 60, -STANDS), x1 = Math.min(MID.x0 + MID.n * MID.r - 60, W + STANDS), z0 = Math.max(MID.z0 + 60, -STANDS), z1 = Math.min(MID.z0 + MID.n * MID.r - 60, H + STANDS);
     for (let cz = z0; cz < z1; cz += C) for (let cx = x0; cx < x1; cx += C) {
       a.length = b.length = 0; const at = []; for (let z = cz; z < Math.min(z1, cz + C); z += S) for (let x = cx; x < Math.min(x1, cx + C); x += S) at.push(x, z);
       for (let i = at.length / 2 - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; for (const k of [0, 1]) [at[i * 2 + k], at[j * 2 + k]] = [at[j * 2 + k], at[i * 2 + k]]; }
       for (let i = 0; i < at.length; i += 2) {
         const x = at[i] + rnd() * S, z = at[i + 1] + rnd() * S, r = rnd(), o = Math.max(-x, x - W, -z, z - H); if (o < 4 || o > STANDS || !w.seen(x, z)) continue; const v = w.coverAt(x, z); if (v < .30 + .08 * r) continue;
-        const y = w.farH(x, z), kind = v > .82 - .1 * r ? 0 : v > .60 - .08 * r ? 128 : 255; a.push(x, y - 1.2, z, (kind ? 18 : 16) * (kind ? .68 + .62 * rnd() : .80 + .42 * rnd()) * (1 - .36 * smooth(...M.line, y))); if (kind) a[a.length - 3] -= 4.5 * rnd(); b.push(kind, kind ? 110 : 200, 255 * clamp(w.toneAt(x, z) + .24 * (rnd() - .5), .30, .88), 0); }
+        const y = w.farH(x, z), kind = M.stand ? M.stand(v, y, r) : v > .82 - .1 * r ? 0 : v > .60 - .08 * r ? 128 : 255; a.push(x, y - 1.2, z, (kind ? 18 : 16) * (kind ? .68 + .62 * rnd() : .80 + .42 * rnd()) * (1 - .36 * smooth(...M.line, y))); if (kind) a[a.length - 3] -= 4.5 * rnd(); b.push(kind, kind ? 110 : 200, 255 * clamp(w.toneAt(x, z) + .24 * (rnd() - .5), .30, .88), 0); }
+      if (a.length) this.patch(set, new Float32Array(a), new Uint8Array(b));
+    }
+  }
+  // the surveyed trees from afar: how many, how tall and what kind stand in each square of 20 m
+  inner(set, rnd) {
+    const { w } = this, T = w.tree, S = 20, C = 25, nx = Math.ceil(W / S), nz = Math.ceil(H / S), n = new Uint16Array(nx * nz), h = new Float32Array(nx * nz), k = new Uint16Array(nx * nz * 3); for (let i = 0; i < w.nTree; i++) { const x = T.x[i], z = T.z[i]; if (x < 0 || z < 0 || x >= W || z >= H) continue; const q = (z / S | 0) * nx + (x / S | 0); n[q]++; h[q] += T.h[i]; k[q * 3 + T.k[i]]++; }
+    for (let cz = 0; cz < nz; cz += C) for (let cx = 0; cx < nx; cx += C) {
+      const list = [], a = [], b = []; for (let j = cz; j < Math.min(nz, cz + C); j++) for (let i = cx; i < Math.min(nx, cx + C); i++) if (n[j * nx + i] > 1) list.push(j * nx + i); for (let i = list.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [list[i], list[j]] = [list[j], list[i]]; }
+      for (const q of list) { if (n[q] < 7 && rnd() > n[q] / 7) continue; const x = (q % nx + rnd()) * S, z = ((q / nx | 0) + rnd()) * S, u = [0, 1, 2].map(i => k[q * 3 + i]), kind = u[2] > n[q] * .4 ? 255 : u[1] > u[0] ? 128 : 0; a.push(x, w.quick(clamp(x, 1, W - 1), clamp(z, 1, H - 1)) - 1.2, z, h[q] / n[q] * (1.10 + .35 * rnd()) * Math.min(1, .62 + n[q] / 26)); b.push(kind, 170 + 60 * rnd(), 153 + 40 * (rnd() - .5), 212); }
       if (a.length) this.patch(set, new Float32Array(a), new Uint8Array(b));
     }
   }
@@ -93,7 +104,7 @@ export class Forest {
     const mat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, alphaToCoverage: true, vert: vert(false), frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vN,vP; in float vHf,vO; flat in vec4 vM; uniform sampler2D uA;
       void main(){ if(1./gl_FragCoord.w<mix(1.4,6.,h21(gl_FragCoord.xy))) discard;  vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
         a=lod<1.?sat((a-.42)/max(fwidth(c.a)*1.4,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy)*.6||a<.05) discard;
-        vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=vU.y<.5;
+        vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=${M.bark ?? 'vU.y<.5'};
         if(bark){ float sn=smoothstep(.42,.72,N.y)+smoothstep(.72,.95,dot(N,normalize(vec3(-.8,.2,-.5)))+.35*(c.r-.4))*.55*(1.-smoothstep(.0,.35,vHf)); alb=mix(alb,SNOWA,sat(sn)); }
         float vis=max(sunAt(vP+uSun*.35,.0015),.0); vis=mix(vis,1.,smoothstep(.55,1.,vHf)*.5);
         outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z,vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
@@ -113,7 +124,7 @@ export class Forest {
       s.mat.uniforms.uEye.value.copy(eye); show.length = 0; const reach = s.reach(q), out = s.I.array; let k = 0;
       for (const p of s.patches) { const e = p.c.distanceTo(eye); if (e + p.r > s.from && e - p.r < s.to && e - p.r < this.limit && fr.intersectsBox(p.box)) { p.d = p.c.distanceTo(C); show.push(p); } } show.sort((a, b) => a.d - b.d);
       // far patches show a share of their trees, each grown a little to fill the gaps
-      for (const p of show) { const d = p.d - p.r, f = d < reach ? 1 : Math.max(.10, (reach / d) ** 1.7), grow = Math.round((Math.min(s.most, f ** -.42) - 1) * 1000) << 20; for (let i = p.start, e = i + Math.ceil(p.n * f); i < e; i++) out[k++] = grow | i; }
+      for (const p of show) { const d = p.d - p.r, f = d < reach ? 1 : Math.max(.10, (reach / d) ** 1.7), grow = Math.round((Math.min(s.most, f ** -.42) - 1) * 1000) << 21; for (let i = p.start, e = i + Math.ceil(p.n * f); i < e; i++) out[k++] = grow | i; }
       s.g.instanceCount = k; s.mesh.visible = k > 0; s.I.clearUpdateRanges(); s.I.addUpdateRange(0, k); s.I.needsUpdate = true;
     }
     this.close(eye, C, light);
@@ -122,8 +133,8 @@ export class Forest {
   close(eye, C, light) {
     const T = this.w.tree, R = NEAR + 4, A = this.around;
     if (this.last.distanceToSquared(eye) > 9) {
-      this.last.copy(eye); A.length = 0; for (let j = (eye.z - R) >> 3; j <= (eye.z + R) >> 3; j++) for (let i = (eye.x - R) >> 3; i <= (eye.x + R) >> 3; i++) for (const t of this.w.hash.get(i + j * 4096) ?? []) {
-        const x = T.x[t], z = T.z[t]; if (Math.hypot(x - eye.x, z - eye.z) > R) continue; const s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; A.push({ x, y: T.y[t], z, h: T.h[t], turn: s * 7 % 1, leaf: WOODS[T.k[t]].leaf, dense: this.w.dense(x, z), kind: this.kinds[WOODS[T.k[t]].from + (s * 4 | 0)], d: 0 }); }
+      this.last.copy(eye); A.length = 0; this.w.trees(eye.x - R, eye.z - R, eye.x + R, eye.z + R, t => {
+        const x = T.x[t], z = T.z[t]; if (Math.hypot(x - eye.x, z - eye.z) > R) return; const s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; A.push({ x, y: T.y[t], z, h: T.h[t], turn: s * 7 % 1, leaf: WOODS[T.k[t]].leaf, dense: this.w.dense(x, z), kind: this.kinds[WOODS[T.k[t]].from + (s * 4 | 0)], d: 0 }); });
     }
     const L = light.matrixWorldInverse.elements, put = (o, t) => { if (o.n >= o.cap) return; const i = o.n++; o.T.setXYZW(i, t.x, t.y, t.z, t.h); o.S.setXYZW(i, t.turn, t.leaf, t.kind.H, t.dense); }, s = this.sp; for (const K of this.kinds) K.view.n = K.cast.n = 0;
     for (const t of A) t.d = Math.hypot(t.x - C.x, t.z - C.z); A.sort((a, b) => a.d - b.d);

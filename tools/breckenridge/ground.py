@@ -67,8 +67,9 @@ def masks():
 
 def height():
     """the snow surface: the survey with winter laid over it. Groomed runs are smoothed hardest, and boulders above the woods fill in"""
-    D = dem(); g = nd.gaussian_filter(load('groom1').astype(np.float32), 3); s1 = nd.gaussian_filter(D, 1.7); s2 = nd.gaussian_filter(D, 3.2); s = cells(s1 * (1 - g) + s2 * g) + .5; save('snow', s.astype(np.float32)); print('height', s.min(), s.max())
-    r1 = nd.gaussian_filter(D, 1.2); gz, gx = np.gradient(r1); save('steep', cells(np.hypot(gx, gz)).astype(np.float32)); save('rough', cells(np.abs(D - s2)).astype(np.float32)); bump = cells(D - nd.gaussian_filter(D, 9)); save('bulge', bump.astype(np.float32))
+    D = dem(); g = nd.gaussian_filter(load('groom1').astype(np.float32), 3); s1 = nd.gaussian_filter(D, 1.7); s2 = nd.gaussian_filter(D, 3.2); s = cells(s1 * (1 - g) + s2 * g) + .5; r1 = nd.gaussian_filter(D, 1.2); gz, gx = np.gradient(r1)
+    # cliffs hold no snow and stay sharp: there the grid is worked out so that the spline the game draws goes through the survey
+    k = nd.gaussian_filter(smooth(.80, 1.15, cells(np.hypot(gx, gz))), 1.2); e = nd.spline_filter(cells(nd.gaussian_filter(D, .7)), order=3, mode='nearest'); s = s * (1 - k) + (e + .1) * k; save('snow', s.astype(np.float32)); print('height', s.min(), s.max(), 'cliffs', k.mean()); save('steep', cells(np.hypot(gx, gz)).astype(np.float32)); save('rough', cells(np.abs(D - s2)).astype(np.float32)); bump = cells(D - nd.gaussian_filter(D, 9)); save('bulge', bump.astype(np.float32))
 
 
 def grid(n):
@@ -81,7 +82,7 @@ def rock():
     s = load('snow'); st, bu, can, gr = load('steep'), load('bulge'), load('canopy'), load('groom'); sat = grid('mid_rock') * smooth(3430, 3560, s); r = np.random.default_rng(3); n = sum(nd.gaussian_filter(r.normal(size=s.shape).astype(np.float32), q) * q * 3.54 * k for q, k in ((1, .5), (3, .35), (9, .25)))
     high = smooth(3560, 3800, s); lap = nd.gaussian_filter(s, 12); wind = high * smooth(.6, 3.2, s - nd.gaussian_filter(s, 40)) # crests stand above what lies round them
     v = smooth(.86, 1.22, st + .10 * n) + smooth(.30, .80, sat * 1.25 + bu * .8 * high + .16 * n) * .95 + wind * smooth(.18, .75, bu * 1.5 + .22 * n + .15) * .9
-    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); v = nd.gaussian_filter(v, .5); save('rock', v.astype(np.float32)); print('rock', v.mean(), 'above the woods', v[s > 3600].mean())
+    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); v = smooth(.18, .80, nd.gaussian_filter(v, .45)); save('rock', v.astype(np.float32)); print('rock', v.mean(), 'above the woods', v[s > 3600].mean())
 
 
 KINDS = ('spruce', 'lodgepole', 'aspen')
@@ -96,6 +97,19 @@ def trees():
     home = nd.gaussian_filter(cells(load('built').astype(np.float32)), 9)[q]; low = smooth(3180, 3040, y); leaf = low * np.clip(.62 * smooth(.02, .14, home) + smooth(.75, .52, left) * .7 + .8 * smooth(1.5, 2.3, f(14)[q] - .9 * north), 0, .92)  # aspens: by the houses, on dry sunny slopes and where the winter canopy is thin
     pine = smooth(3300, 3130, y + 46 * f(9)[q] + 70 * north); u = r.random(len(x)); u2 = r.random(len(x)); u3 = r.random(len(x))
     k = np.where(u < leaf, 2, np.where(u2 < pine * .94 + .02 * (y < 3300), 1, 0)); keep = (x > 1) & (z > 1) & (x < W - 1) & (z < H - 1) & (y < 3680) & (~cut | (u3 < .04)); a = np.stack([x, z, np.clip(h, 1.6, 32), k], 1)[keep].astype(np.float32); save('trees', a); print(len(a), {n: int((a[:, 3] == m).sum()) for m, n in enumerate(KINDS)}, np.percentile(a[:, 2], [5, 50, 95, 99]))
+
+
+def chained(T):
+    """a run is often mapped in pieces: pieces of one name and grade that meet end to start become one line, the longest first. Later ones carry a mark so that a run gets one sign"""
+    near = lambda a, b: np.hypot(a[0] - b[0], a[1] - b[1]) < 16; T = [dict(t) for t in T]; size = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(t['p'], t['p'][1:]))
+    while True:
+        for a in T:
+            b = next((b for b in T if b is not a and a['n'] and b['n'] == a['n'] and b['d'] == a['d'] and near(a['p'][-1], b['p'][0])), None)
+            if b: a['p'] = a['p'] + b['p'][1:]; T = [t for t in T if t is not b]; break
+        else: break
+    T.sort(key=lambda t: -size(t)); had = set()
+    for t in T: t['more'] = bool(t['n']) and t['n'] in had; had.add(t['n'])
+    return T
 
 
 def coded(q):
@@ -117,15 +131,15 @@ TILE = 64
 
 
 def files():
-    png(coded(np.round((load('snow') - 2850) / .03).astype(np.int64)), 'height'); grey(load('groom'), 'groom', 72); grey(load('canopy'), 'canopy', 58); grey(load('bumps'), 'bumps', 70); grey(load('rock'), 'rock', 60)
+    png(coded(np.round((load('snow') - 2850) / .03).astype(np.int64)), 'height'); grey(load('groom'), 'groom', 72); grey(load('canopy'), 'canopy', 58); grey(load('bumps'), 'bumps', 70); grey(load('rock'), 'rock', 74)
     # trees by squares of 64 m, sorted from north to south inside each: steps south, places east, and height with kind in one byte. Numbers per square stand in front
     a = load('trees'); tx, tz = W // TILE + 1, H // TILE + 1; x, z = np.round(a[:, 0] * 4).astype(int), np.round(a[:, 1] * 4).astype(int); t = (z // (TILE * 4)) * tx + x // (TILE * 4); o = np.lexsort((z, t)); x, z, t, a = x[o] % 256, z[o] % 256, t[o], a[o]; n = np.bincount(t, minlength=tx * tz)
     dz = np.diff(z, prepend=0); first = np.r_[True, t[1:] != t[:-1]]; dz = np.where(first, z, dz); hk = np.clip(np.round((a[:, 2] - 1.5) * 2), 0, 63).astype(int) * 4 + a[:, 3].astype(int); w = 2048; pad = lambda v: np.pad(v, (0, -len(v) % w)).reshape(-1, w).astype('uint8')
     png(np.concatenate([pad(n >> 8), pad(n & 255), pad(dz), pad(x), pad(hk)]), 'trees')
     D = dem(); hh = lambda p: float(D[min(H - 1, max(0, int(p[1]))), min(W - 1, max(0, int(p[0])))]); r1 = lambda q: [[round(float(a), 1), round(float(b), 1)] for a, b in q]; inside = lambda q: all(0 < a < W and 0 < b < H for a, b in q)
     J = dict(trees=len(a), trails=[], bowls=[], lifts=[], towers=[], buildings=[])
-    for q in trails(D):
-        if q['n'] or q['d'] and len(q['p']) > 2: J['trails'].append(dict(n=q['n'] or '', d={'expert': 'expert', 'advanced': 'advanced'}.get(q['d'], q['d']), g=int(q['groom']), p=r1(q['p'])))
+    for q in chained(trails(D)):
+        if q['n'] or q['d'] and len(q['p']) > 2: J['trails'].append(dict(n=q['n'] or '', d={'expert': 'expert', 'advanced': 'advanced'}.get(q['d'], q['d']), g=int(q['groom']), p=r1(q['p']), **(dict(more=1) if q['more'] else {})))
     for _, k, g, n, t, p in raw:
         if k == 'piste' and g == 'Polygon' and t.get('piste:type') == 'downhill': J['bowls'].append(dict(n=n, d='expert' if t.get('piste:difficulty') == 'extreme' else t.get('piste:difficulty'), p=r1(at(p[0] if isinstance(p[0][0], (list, tuple)) else p))))
     posts = [at([p[0] if isinstance(p[0], (list, tuple)) else p])[0] for _, k, g, n, t, p in raw if k == 'aerial' and g == 'Point' and t.get('aerialway') == 'pylon']

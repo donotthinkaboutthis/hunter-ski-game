@@ -53,7 +53,7 @@ def cover(s, h, r):
     w = np.array([1., 1., 1.2, 1.])[:, None, None]; A = (WOOD[:, None, None] * k - sno) * w; B = (ROCK[:, None, None] * k - sno) * w; y = (np.minimum(s, sno) - sno) * w
     aa, bb, ab, ay, by = (A * A).sum(0), (B * B).sum(0), (A * B).sum(0), (A * y).sum(0), (B * y).sum(0); d = aa * bb - ab * ab + 1e-6; con, rock = (ay * bb - by * ab) / d, (by * aa - ay * ab) / d
     con, rock = np.where(rock < 0, ay / aa, np.where(con < 0, 0, con)), np.where(con < 0, by / bb, np.where(rock < 0, 0, rock)); con, rock = np.clip(con, 0, 1), np.clip(rock, 0, 1); t = np.maximum(con + rock, 1); con, rock = con / t, rock / t
-    n = nd.gaussian_filter(np.random.default_rng(1).normal(size=h.shape).astype(np.float32), 90 / r); line = smooth(3600, 3760, h + 45 * n / n.std()); low = 1 - smooth(3380, 3600, h); a = con * line; b = rock * low * .8 * (1 - smooth(.75, 1.1, sl)); con, rock = con - a + b, rock + a * .8 - b
+    n = nd.gaussian_filter(np.random.default_rng(1).normal(size=h.shape).astype(np.float32), 90 / r); line = smooth(3600, 3760, h + 45 * n / n.std()); low = 1 - smooth(3380, 3600, h); a = con * line; b = rock * low * (1 - smooth(.75, 1.1, sl)); con, rock = con - a + b * .6, rock + a * .8 - b  # lower down grey is not rock but thin woods over snow
     lum = s[:3].mean(0); ref = sno[:3].mean(0) * np.clip(1 - con - rock, 0, 1) + (WOOD[:3].mean() * con + ROCK[:3].mean() * rock) * k; tone = np.clip(.5 + .42 * np.log(np.maximum(lum, .01) / ref), 0, 1); return con, rock, tone, sl
 
 

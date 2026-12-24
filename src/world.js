@@ -32,7 +32,11 @@ async function pixels(url) {
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
   return { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, ch: 4 };
 }
-const unpack = (p, lo, st) => { const n = p.w * p.h, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = lo + (p.d[i * 4] * 256 + p.d[i * 4 + 1]) * st; return o; };
+// big mountains store what each cell adds to the plane through its three neighbours, high bytes above low ones
+const plane = (p, lo, st) => { const { d, w } = p, h = p.h / 2, n = w * h, q = new Int32Array(n), o = new Float32Array(n); for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const r = d[k] << 8 | d[n + k]; q[k] = (r & 1 ? -(r + 1 >> 1) : r >> 1) + (i ? q[k - 1] : 0) + (j ? q[k - w] - (i ? q[k - w - 1] : 0) : 0); o[k] = lo + q[k] * st; } return o; };
+// four grey pictures in one: groomed snow, woods, bumps, and 255 less rock
+const layers = async names => { const [a, b, c, e] = await Promise.all(names.map(n => pixels(M.data + n + '.webp'))), d = new Uint8Array(a.w * a.h * 4); for (let i = 0; i < d.length; i += 4) { d[i] = a.d[i]; d[i + 1] = b.d[i]; d[i + 2] = c.d[i]; d[i + 3] = 255 - e.d[i]; } return { d, w: a.w, h: a.h }; };
+const unpack = (p, lo, st) => { if (M.packed) return plane(p, lo, st); const n = p.w * p.h, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = lo + (p.d[i * 4] * 256 + p.d[i * 4 + 1]) * st; return o; };
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -40,39 +44,49 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export class World {
   async load(step) {
     const track = p => p.then(v => { step(); return v; });
-    const [hp, mp, fp, rp, cp, tp, info] = await Promise.all([...['height.png', 'mask.png', 'far_height.png', 'mid_height.png'].map(f => track(png(M.data + f))), track(pixels(M.data + 'cover.webp')), track(png(M.data + 'trees.png')), track(fetch(M.data + 'mountain.json').then(r => r.json()))]);
-    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; { const n = (M.parks ?? []).flatMap(p => p.lines.map(l => l.n)); for (const t of info.trails) t.park = n.includes(t.n); }
+    const [hp, mp, fp, rp, cp, tp, info] = await Promise.all([track(png(M.data + 'height.png')), track(M.packed ? layers(['groom', 'canopy', 'bumps', 'rock']) : png(M.data + 'mask.png')), ...['far_height.png', 'mid_height.png'].map(f => track(png(M.data + f))), track(pixels(M.data + 'cover.webp')), track(png(M.data + 'trees.png')), track(fetch(M.data + 'mountain.json').then(r => r.json()))]);
+    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; if (M.packed) for (let j = 0, k = 0; j < rp.h; j++) for (let i = 0, a = 0; i < rp.w; i++, k++) rp.d[k] = a = a + rp.d[k] & 255; { const n = (M.parks ?? []).flatMap(p => p.lines.map(l => l.n)); for (const t of info.trails) t.park = n.includes(t.n); }
     this.mid = rp.ch === 1 ? rp.d : rp.d.filter((_, i) => i % 4 === 0);
     // one sheet: tree cover at 10 m, then the tone of the woods at 20 m beside the cover of the outer square
     const R = MID.n, half = R / 2, cv = this.cover = new Uint8Array(R * R), tn = this.tone = new Uint8Array(half * half), fc = this.farCover = new Uint8Array(half * half); for (let i = 0; i < R * R; i++) cv[i] = cp.d[i * 4]; for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const k = ((R + j) * R + i) * 4; tn[j * half + i] = cp.d[k]; fc[j * half + i] = cp.d[k + half * 4]; }
     // the surveyed trees, then a belt of others so that the woods do not stop at the edge of the survey
     const more = this.belt(), n0 = info.trees, n = this.nTree = n0 + more.length / 4, d = tp.d, T = this.tree = { x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), h: new Float32Array(n), k: new Uint8Array(n) };
-    const at = i => d[((i / 3) | 0) * 4 + i % 3];
+    const at = i => d[((i / 3) | 0) * 4 + i % 3]; if (M.packed) this.unfold(tp, n0);
     for (let i = 0; i < n; i++) {
-      if (i < n0) { const o = i * 6; T.x[i] = (at(o) * 256 + at(o + 1)) / 20; T.z[i] = (at(o + 2) * 256 + at(o + 3)) / 20; T.h[i] = at(o + 4) / 6; T.k[i] = at(o + 5); }
+      if (i < n0 && M.packed) { T.y[i] = this.quick(T.x[i], T.z[i]); continue; } if (i < n0) { const o = i * 6; T.x[i] = (at(o) * 256 + at(o + 1)) / 20; T.z[i] = (at(o + 2) * 256 + at(o + 3)) / 20; T.h[i] = at(o + 4) / 6; T.k[i] = at(o + 5); }
       else { const o = (i - n0) * 4; T.x[i] = more[o]; T.z[i] = more[o + 1]; T.h[i] = more[o + 2]; T.k[i] = more[o + 3]; }
       T.y[i] = this.height(T.x[i], T.z[i]);
     }
-    this.hash = new Map(); for (let i = 0; i < n; i++) { const k = (T.x[i] >> 3) + (T.z[i] >> 3) * 4096; let a = this.hash.get(k); if (!a) this.hash.set(k, a = []); a.push(i); }
-    this.posts = []; // lift towers, guns and signs: x, z, radius
+    // the trees by squares of 8 m: where each square starts in one long list
+    { const E = BELT + 16, nx = (W + 2 * E) / 8 + 2 | 0, nz = (H + 2 * E) / 8 + 2 | 0, at = new Uint32Array(nx * nz + 1), id = new Uint32Array(n), k = new Uint32Array(n); for (let i = 0; i < n; i++) at[(k[i] = (T.x[i] + E >> 3) + (T.z[i] + E >> 3) * nx) + 1]++; for (let i = 0; i < nx * nz; i++) at[i + 1] += at[i]; const o = at.slice(); for (let i = 0; i < n; i++) id[o[k[i]]++] = i; this.cells = { E, nx, nz, at, id }; }
+    this.posts = []; this.postAt = new Map(); // lift towers, guns and signs: x, z, radius
     this.lanes(); this.fresh = 0; this.park = new Park(this);
   }
+  // the trees of a big mountain: how many stand in each square of 64 m, then for each its step south, its place east, and height with kind
+  unfold(p, n) {
+    const T = this.tree, S = 64, nx = (W / S | 0) + 1, nz = (H / S | 0) + 1; let o = 0; const take = n => { const a = p.d.subarray(o, o + n); o += Math.ceil(n / p.w) * p.w; return a; }, hi = take(nx * nz), lo = take(nx * nz), dz = take(n), x = take(n), hk = take(n);
+    for (let t = 0, i = 0; t < nx * nz; t++) { const X = t % nx * S, Z = (t / nx | 0) * S; for (let k = hi[t] << 8 | lo[t], z = 0; k > 0; k--, i++) { z += dz[i]; T.x[i] = X + x[i] / 4; T.z[i] = Z + z / 4; T.h[i] = 1.5 + (hk[i] >> 2) / 2; T.k[i] = hk[i] & 3; } }
+  }
+  quick(x, z) { const u = clamp(x / CELL - .5, 0, NX - 1.001), v = clamp(z / CELL - .5, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * NX + i, a = this.h; return lerp(lerp(a[k], a[k + 1], f), lerp(a[k + NX], a[k + NX + 1], f), g); }
+  // every tree in the squares that touch a box
+  trees(x0, z0, x1, z1, f) { const { E, nx, nz, at, id } = this.cells, a = Math.max(0, x0 + E >> 3), b = Math.min(nx - 1, x1 + E >> 3), c = Math.max(0, z0 + E >> 3), d = Math.min(nz - 1, z1 + E >> 3); for (let j = c; j <= d; j++) for (let k = at[j * nx + a], e = at[j * nx + b + 1]; k < e; k++) f(id[k]); }
   // 0 open snow, .5 bare hardwoods, 1 conifers, at 10 m; tone is below .1 where no trail can see the ground
-  coverAt(x, z) { const i = clamp((x - MID.x0) / MID.r | 0, 0, MID.n - 1), j = clamp((z - MID.z0) / MID.r | 0, 0, MID.n - 1); return this.cover[j * MID.n + i] / 255; }
+  coverAt(x, z) { const i = clamp((x - MID.x0) / MID.r | 0, 0, MID.n - 1), j = clamp((z - MID.z0) / MID.r | 0, 0, MID.n - 1); const v = this.cover[j * MID.n + i] / 255; return M.rocky ? Math.max(0, v * 2 - 1) : v; }
   seen(x, z) { const i = clamp((x - MID.x0) / MID.r | 0, 0, MID.n - 1) >> 1, j = clamp((z - MID.z0) / MID.r | 0, 0, MID.n - 1) >> 1; return this.tone[j * MID.n / 2 + i] > 28; }
   belt() {
     const out = [], S = 6.4, E = BELT; let s = 77; const rnd = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, (s >>> 0) / 4294967296);
     for (let z = -E; z < H + E; z += S) for (let x = -E; x < W + E; x += S) {
       const px = x + rnd() * S, pz = z + rnd() * S, a = rnd(), b = rnd(), c = rnd(); if (px > -1 && px < W + 1 && pz > -1 && pz < H + 1) continue;
-      const v = this.coverAt(px, pz) + (a - .5) * .12; if (v < .27 || !this.seen(px, pz)) continue; const con = v > .74 || b < .05, high = smooth(...M.line, this.farH(px, pz)); out.push(px, pz, (con ? 9 + 10 * c : 12 + 9 * c) * (1 - .38 * high), con ? 1 : 0); }
+      const v = this.coverAt(px, pz) + (a - .5) * .12; if (v < .27 || !this.seen(px, pz)) continue; const [h, k] = M.grow(v, this.farH(px, pz), b, c); if (h) out.push(px, pz, h, k); }
     return out;
   }
   toneAt(x, z) { const i = clamp((x - MID.x0) / MID.r | 0, 0, MID.n - 1) >> 1, j = clamp((z - MID.z0) / MID.r | 0, 0, MID.n - 1) >> 1; return this.tone[j * MID.n / 2 + i] / 255; }
   dense(x, z) { return x > 0 && z > 0 && x < W && z < H ? this.sample(1, x, z) : smooth(.2, .4, this.coverAt(x, z)) * .85; }
-  addPost(x, z, r, name) { this.posts.push([x, z, r, name]); }
+  addPost(x, z, r, name) { const p = [x, z, r, name], k = (x >> 4) + (z >> 4) * 4096; this.posts.push(p); const a = this.postAt.get(k); if (a) a.push(p); else this.postAt.set(k, [p]); }
+  near(x, z, r, f) { for (let j = z - r >> 4; j <= z + r >> 4; j++) for (let i = x - r >> 4; i <= x + r >> 4; i++) for (const p of this.postAt.get(i + j * 4096) ?? []) f(p); }
   // distance to the nearest trail line, which also tells the groomer which way to drive
   lanes() {
-    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint8Array(NX * NZ).fill(255), C = this.comb = new Uint8Array(NX * NZ), Q = this.across = new Float32Array(NX * NZ).fill(90), R = Math.ceil(68 / CELL), c2 = CELL / 2;
+    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint16Array(NX * NZ).fill(65535), C = this.comb = new Uint8Array(NX * NZ), Q = this.across = new Float32Array(NX * NZ).fill(90), R = Math.ceil((M.reach ?? 68) / CELL), c2 = CELL / 2;
     this.info.trails.forEach((t, id) => {
       for (let s = 0; s + 1 < t.p.length; s++) {
         const [ax, az] = t.p[s], [bx, bz] = t.p[s + 1], ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez || 1;
@@ -120,12 +134,13 @@ export class World {
   grad(x, z, e, o) { o.x = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e); o.z = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e); return o; }
   // loose, groomed: what the skis are standing on
   snow(x, z) { const g = this.sample(0, x, z) * (1 - .72 * this.fresh), m = this.sample(2, x, z); return { groom: g * (1 - m), mogul: m, loose: 1 - g * (1 - .35 * m) }; }
-  trailAt(x, z) { const i = clamp(x / CELL | 0, 0, NX - 1), j = clamp(z / CELL | 0, 0, NZ - 1), k = j * NX + i; return this.lane[k] < 32 && this.sample(0, x, z) > .4 ? this.info.trails[this.laneId[k]] : null; }
+  trailAt(x, z) { const i = clamp(x / CELL | 0, 0, NX - 1), j = clamp(z / CELL | 0, 0, NZ - 1), k = j * NX + i; if (this.lane[k] < 32 && this.open(x, z) > .4) return this.info.trails[this.laneId[k]]; return this.bowl(x, z); }
+  // open ground: groomed, or on a mountain with wild runs any snow without trees and rock
+  open(x, z) { const g = this.sample(0, x, z); return M.rocky ? Math.max(g, 1 - 2.2 * this.sample(1, x, z) - 1.6 * (1 - this.sample(3, x, z))) : g; }
+  bowl(x, z) { for (const b of this.info.bowls ?? []) { const [x0, z0, x1, z1] = b.box ??= [Math.min(...b.p.map(q => q[0])), Math.min(...b.p.map(q => q[1])), Math.max(...b.p.map(q => q[0])), Math.max(...b.p.map(q => q[1]))]; if (x < x0 || z < z0 || x > x1 || z > z1) continue; let c = false; for (let i = 0, j = b.p.length - 1; i < b.p.length; j = i++) { const [ax, az] = b.p[i], [bx, bz] = b.p[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } if (c) return b; } return null; }
   obstacles(x, z, r, out) {
-    out.length = 0; const a = (x - r) >> 3, b = (x + r) >> 3, c = (z - r) >> 3, d = (z + r) >> 3, T = this.tree;
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const l = this.hash.get(i + j * 4096); if (l) for (const t of l) out.push([T.x[t], T.z[t], .10 + T.h[t] * .007, 'tree', t]); }
-    for (const p of this.posts) if (Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r) out.push([p[0], p[1], p[2], p[3], p]);
-    return out;
+    out.length = 0; const T = this.tree; this.trees(x - r, z - r, x + r, z + r, t => out.push([T.x[t], T.z[t], .10 + T.h[t] * .007, 'tree', t]));
+    this.near(x, z, r, p => { if (Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r) out.push([p[0], p[1], p[2], p[3], p]); }); return out;
   }
 }
 export function mogulShape(x, z) {

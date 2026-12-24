@@ -1,6 +1,8 @@
 // Hunter Mountain, New York: everything the engine needs to know about this hill and no other.
 import { lodges } from './lodges.js';
 
+const LINE = [880, 1120], high = y => { const t = Math.max(0, Math.min(1, (y - LINE[0]) / (LINE[1] - LINE[0]))); return t * t * (3 - 2 * t); }; // trees grow shorter between these heights
+
 export const M = {
   key: 'hunter', name: 'Hunter Mountain', lodges, data: 'mountains/hunter/data/', trees: 'mountains/hunter/trees/',
   lead: 'Ride the real front side, from the top of the Kaatskill Flyer to the base lodge. Every trail, lift and tree line comes from survey data.',
@@ -10,9 +12,11 @@ export const M = {
   w: 3000, h: 2400, cell: 2, low: 400, step: .0125,
   far: { x0: 544000 - 562600, z0: 4674000 - 4692000, size: 40000, n: 1024, step: .25 }, // the country round it
   mid: { x0: 553860 - 562600, z0: 4674000 - 4683040, r: 10, n: 2048, step: .25 }, // finer heights and tree cover for the 20 km round the hill
-  sunGrid: 1, belt: 640, line: [880, 1120], mist: 470, air: 1,
+  sunGrid: 1, belt: 640, line: LINE, mist: 470, air: 1,
   // kinds of tree by their number in the survey: row of the card atlas, first of its four models, height of the models, 1 for bare branches
   woods: [{ row: 1, from: 4, h: 22, leaf: 1 }, { row: 0, from: 0, h: 18, leaf: 0 }],
+  // a tree beyond the survey: height and kind, from how thick the woods look from space, the height of the ground and two throws of the dice
+  grow: (v, y, b, c) => { const con = v > .74 || b < .05; return [(con ? 9 + 10 * c : 12 + 9 * c) * (1 - .38 * high(y)), con ? 1 : 0]; },
   // where the sun stands: degrees from north, degrees up. Night is the moon
   sky: { sunrise: [113, 7], midday: [155, 29], afternoon: [222, 19], sunset: [243, 4.5], night: [172, 44] },
   runs: [
