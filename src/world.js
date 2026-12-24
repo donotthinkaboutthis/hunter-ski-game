@@ -59,6 +59,8 @@ export class World {
     }
     // the trees by squares of 8 m: where each square starts in one long list
     { const E = BELT + 16, nx = (W + 2 * E) / 8 + 2 | 0, nz = (H + 2 * E) / 8 + 2 | 0, at = new Uint32Array(nx * nz + 1), id = new Uint32Array(n), k = new Uint32Array(n); for (let i = 0; i < n; i++) at[(k[i] = (T.x[i] + E >> 3) + (T.z[i] + E >> 3) * nx) + 1]++; for (let i = 0; i < nx * nz; i++) at[i + 1] += at[i]; const o = at.slice(); for (let i = 0; i < n; i++) id[o[k[i]]++] = i; this.cells = { E, nx, nz, at, id }; }
+    // no tree in a lift station, nor where its operator may have the hut
+    for (const l of info.lifts) if (l.k !== 'magic_carpet') for (const [a, b] of [[l.p[0], l.p[1]], [l.p.at(-1), l.p.at(-2)]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / L, v = (b[1] - a[1]) / L; this.trees(a[0] - 12, a[1] - 12, a[0] + 12, a[1] + 12, t => { const x = T.x[t] - a[0], z = T.z[t] - a[1], s = x * u + z * v, q = Math.abs(x * v - z * u); if (q < 9.4 && Math.abs(s) < 3 || q < 4.6 && s > -5 && s < 11) T.h[t] = .01; }); }
     this.posts = []; this.postAt = new Map(); // lift towers, guns and signs: x, z, radius
     this.lanes(); this.fresh = 0; this.park = new Park(this);
   }

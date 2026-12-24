@@ -48,8 +48,10 @@ export class Props {
     const w = this.w, pal = ['#6b4a34', '#8a8378', '#5c6a70', '#a89a83', '#7a3d2c', '#c9c2b4', '#3f4a44', '#8c6b45'].map(lin), SN = SNOW, { made, row } = M.lodges((x, z) => this.at(x, z)), ends = w.info.lifts.flatMap(l => [l.p[0], l.p.at(-1)]);
     for (const b of w.info.buildings) {
       let p = b.p, n = p.length, A = 0, cx = 0, cz = 0; for (let i = 0; i < n; i++) { const [x, z] = p[i], [u, v] = p[(i + 1) % n]; A += x * v - u * z; cx += x / n; cz += z / n; } if (A < 0) p = [...p].reverse(); A = Math.abs(A) / 2; let lo = 1e9; for (const [x, z] of p) lo = Math.min(lo, w.height(x, z)); lo -= .6; const B = this.at(cx, cz), col = b.n && /Lodge/.test(b.n) ? lin('#7b4f2e') : pal[Math.abs(Math.round(cx * 7 + cz * 13)) % pal.length], big = A > 500 || n > 8;
-      if (!made(b) && !(n === 4 && ends.some(q => Math.hypot(q[0] - cx, q[1] - cz) < 8))) { if (!row?.(B, b, w, cx, cz, n, () => [this.at(cx, cz, this.homes), this.at(cx, cz, this.boxes)])) this.house(B, b, p, n, lo, big, col, SN); }
-      if (M.walls(cx, cz, w)) for (let i = 0; i < n; i++) { const [x, z] = p[i], [u, v] = p[(i + 1) % n], L = Math.hypot(u - x, v - z); for (let t = 0; t < L; t += 1.6) w.addPost(x + (u - x) * t / L, z + (v - z) * t / L, .9, 'building'); }
+      // the mapped cover of a lift station: the lift draws its own
+      const within = q => { let on = false; for (let i = 0, j = n - 1; i < n; j = i++) { const [x, z] = p[i], [u, v] = p[j]; if (z > q[1] !== v > q[1] && q[0] < (u - x) * (q[1] - z) / (v - z) + x) on = !on; } return on; };
+      const station = ends.some(q => n === 4 && Math.hypot(q[0] - cx, q[1] - cz) < 8 || A < 215 && within(q)); if (!made(b) && !station) { if (!row?.(B, b, w, cx, cz, n, () => [this.at(cx, cz, this.homes), this.at(cx, cz, this.boxes)])) this.house(B, b, p, n, lo, big, col, SN); }
+      if (M.walls(cx, cz, w)) for (let i = 0; i < n; i++) { const [x, z] = p[i], [u, v] = p[(i + 1) % n], L = Math.hypot(u - x, v - z); for (let t = 0; t < L; t += 1.6) w.addPost(x + (u - x) * t / L, z + (v - z) * t / L, .9, station ? 'lift station' : 'building'); }
     }
   }
   house(B, b, p, n, lo, big, col, SN) {
@@ -77,7 +79,7 @@ export class Props {
         const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, g, z), B = this.at(x, z); top.push([x, g + h, z, yaw]);
         if (halt.has(pts[i])) { if (halt.has(pts[i - 1]) && halt.has(pts[i + 1])) this.halt(pts.slice(i - 1, i + 2), G[i], M.tints[l.n] ?? M.tints.other); }
         else if (end && R.drag) { B.tube(m, [0, -.6, 0], [0, h + .3, 0], .20, .16, STEEL, 9, 3); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, c = (k + 1) / 14 * 6.283; B.tube(m, [Math.cos(a) * arm, h, Math.sin(a) * arm], [Math.cos(c) * arm, h, Math.sin(c) * arm], .06, .06, DARK, 5); } if (!i) this.hut(B, m, 3.4, .72); w.addPost(x, z, .4, 'lift tower'); }
-        else if (end) { this.terminal(B, m, i ? -1 : 1, fast || kind === 'gondola', M.tints[l.n] ?? M.tints.other); for (const q of [-2.6, 2.6]) w.addPost(x + Math.sin(yaw) * q, z + Math.cos(yaw) * q, .5, 'lift tower'); w.addPost(x + Math.cos(yaw) * 6.2, z - Math.sin(yaw) * 6.2, 1.6, 'lift hut'); }
+        else if (end) { this.terminal(B, m, i ? -1 : 1, fast || kind === 'gondola', M.tints[l.n] ?? M.tints.other); const s = 6.4 * this.side(x, z, yaw, 6.4); this.hut(B, m, s); for (const q of [-2.6, 2.6]) w.addPost(x + Math.sin(yaw) * q, z + Math.cos(yaw) * q, .5, 'lift tower'); w.addPost(x + Math.cos(yaw) * s, z - Math.sin(yaw) * s, 1.6, 'lift hut'); }
         else { const t = R.drag ? .5 : 1; B.tube(m, [0, -.6, 0], [0, h + .5, 0], .36 * t, .26 * t, STEEL, 12); B.box(m, 0, h + .35, 0, arm + .5, .15 * t, .16 * t, STEEL); for (const s of [-arm, arm]) { B.box(m, s, h + .1, 0, .07, .13, 1.5 * t, DARK); for (let q = -3; q <= 3; q++) B.tube(m, [s - .05, h + .0, q * .42 * t], [s + .05, h + .0, q * .42 * t], .17 * t, .17 * t, DARK, 7); } B.tube(m, [0, -.2, 0], [0, 1.9, 0], .62 * t, .62 * t, lin(M.tints.pads[l.n] ?? M.tints.pad), 12); w.addPost(x, z, .62 * t, 'lift tower'); }
       });
       // two sagging ropes and the chairs that ride them
@@ -111,7 +113,6 @@ export class Props {
       for (const q of [.6, 7]) { B.tube(m, [0, -.6, q * d], [0, 4.8, q * d], .52, .46, STEEL, 12, 3); B.box(m, 0, 4.55, q * d, 2.9, .2, .35, STEEL, 3); } for (const s of [-3, 3]) for (let q = 0; q < 9; q++) B.tube(m, [s - .06, 4.68, (q * 1.3 - 1.6) * d], [s + .06, 4.68, (q * 1.3 - 1.6) * d], .24, .24, DARK, 7);
     } else { B.box(m, 0, 5.75, 1.2 * d, 1.5, .55, 2.6, T, 3); B.box(m, 0, 6.42, 1.2 * d, 1.7, .12, 2.8, SNOW, 2); for (const q of [-.4, 3]) B.tube(m, [0, -.6, q * d], [0, 5.3, q * d], .34, .30, STEEL, 10, 3); B.box(m, 0, 5.1, 2 * d, .22, .16, 4.4, STEEL, 3); }
     for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, c = (k + 1) / 20 * 6.283; B.tube(m, [Math.cos(a) * 3, 4.62, Math.sin(a) * 3], [Math.cos(c) * 3, 4.62, Math.sin(c) * 3], .10, .10, DARK, 5); if (k % 4 === 0) B.tube(m, [0, 4.62, 0], [Math.cos(a) * 3, 4.62, Math.sin(a) * 3], .07, .07, STEEL, 5); } B.tube(m, [0, 4.3, 0], [0, 5, 0], .4, .4, DARK, 10);
-    this.hut(B, m, 6.4);
   }
   // the cover of a station half way: a long rounded hood on columns that turns with the rope
   halt(p, y, tint) {
@@ -125,6 +126,11 @@ export class Props {
   hood(B, P, z0, z1, k0, k1, T, TOP, shut) {
     const n = HOOD.length, R = (z, k) => HOOD.map(([x, h]) => P(x * k, 5.9 + (h - 5.9) * k, z)), a = R(z0, k0), b = R(z1, k1), ribs = Math.max(1, Math.round(Math.abs(z1 - z0) / 1.5)); for (let i = 0; i < n; i++) { const j = (i + 1) % n, h = (HOOD[i][1] + HOOD[j][1]) / 2; if (h > 5.2 && h < 7.7 && !shut) for (let q = 0; q < ribs; q++) { const u = q / ribs, v = (q + 1) / ribs, m = (p, r, t) => p.map((c, w) => lerp(c, r[w], t)); B.quad(m(a[i], b[i], u), m(a[j], b[j], u), m(a[j], b[j], v), m(a[i], b[i], v), h < 6.2 ? T : q % 2 ? TOP : TOP.map(c => c * .9), undefined, 3); } else B.quad(a[i], a[j], b[j], b[i], h < 4.9 ? DARK : h < 6.2 ? T : TOP, undefined, h > 7.7 ? 2 : 3); }
     if (shut) { const g = [...Array(n - 2).keys()].map(i => i + 1); for (const i of g) B.tri(b[0], b[i], b[i + 1], i > 2 && i < n - 4 ? lin('#28323b') : T, undefined, 3); }
+  }
+  // the side of a lift's end where the operator's hut has room: level ground, no wall, mast or other hut in the way
+  side(x, z, yaw, d) {
+    const w = this.w, free = s => { const u = x + Math.cos(yaw) * d * s, v = z - Math.sin(yaw) * d * s; let ok = Math.abs(w.height(u, v) - w.height(x, z)) < 1.4; w.near(u, v, 5, p => { if (Math.hypot(p[0] - u, p[1] - v) < 2.2 + p[2]) ok = false; }); return ok; };
+    return !free(1) && free(-1) ? -1 : 1;
   }
   // the operator's hut, d metres to the side
   hut(B, m, d, k = 1) {
