@@ -33,7 +33,7 @@ class Game {
     this.options(); this.weather(this.val('hour'), this.val('sky')); this.sound.on = this.val('sound');
     this.ride = new Ride(w); this.people = new People(); this.me = this.people.add({ fig: new Figure() }, LOOKS.ski); this.routes = this.plan(); { const v = this.routes.find(q => q.n === (store.get('trail') ?? M.first)) ?? this.routes[0]; w.home = v.pts[0]; } this.crowd = new Crowd(w, this.people, this.props.lines); this.crowd.chairs = this.props.chairs; this.coins = new Coins(w); this.coins.turn(this.val('coins')); this.paint = new Paint(w, this.people, this.crowd, this.spray); this.paint.draw(this.val('paint')); this.scene.add(this.coins.group, this.paint.group, this.terrain.group, this.forest.group, this.props.group, this.people.group, this.spray.group, this.sky.mesh); this.cast.add(this.forest.shadowGroup, this.props.shadow, this.people.shadow, this.coins.shadow, this.paint.shadow);
     this.input = { steer: 0, tuck: 0, brake: 0, jump: false, flip: 0, style: false, fire: false, gx: 0, gy: 0 }; this.mx = 0; this.my = .1; this.keys = new Set(); this.scale = 1; this.q = .6; this.fps = []; this.t = 0; this.acc = 0; this.c = { off: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, fov: 50, shake: 0, blend: 0, ry: 0, eye: false }; this.foot = [null, null]; this.last = 0; this.best = store.get('best') ?? {}; this.top = store.get('top') ?? {}; this.pad = new Pad(); this.device = matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys';
-    this.drawMap(); this.menu(); this.bind(); { const v = this.val('ride'); this.rider(v === 'ski' ? 'ski' : 'board', v === 'goofy'); } this.choose(Math.max(0, this.routes.findIndex(q => q.n === (store.get('trail') ?? M.first)))); legend($('keys'), this.device); $('load').hidden = true; $('pick').hidden = $('go').hidden = $('keys').hidden = false; $('go').focus(); this.resize(); if (!this.manual) requestAnimationFrame(t => this.frame(t)); this.ready = true;
+    this.drawMap(); this.menu(); this.bind(); { const v = this.val('ride'); this.rider(v === 'ski' ? 'ski' : 'board', v === 'goofy'); } this.choose(Math.max(0, this.routes.findIndex(q => q.n === (store.get('trail') ?? M.first)))); legend($('keys'), this.device, this.paint.out); $('load').hidden = true; $('pick').hidden = $('go').hidden = $('keys').hidden = false; $('go').focus(); this.resize(); if (!this.manual) requestAnimationFrame(t => this.frame(t)); this.ready = true;
   }
   // the trails of a route as one line from the top to the bottom
   plan() {
@@ -58,7 +58,7 @@ class Game {
   label(o) { o.b.textContent = o.v.find(q => q[0] === o.at)[1]; o.b.className = o.at === false ? 'no' : ''; }
   option(k, step = 1, to) {
     const o = this.opts.find(o => o.k === k), i = o.v.findIndex(q => q[0] === o.at), v = o.at = to ?? o.v[(i + step + o.v.length) % o.v.length][0]; store.set(k, v); this.label(o);
-    if (k === 'ride') this.rider(v === 'ski' ? 'ski' : 'board', v === 'goofy'); else if (k === 'hour' || k === 'sky') this.weather(this.val('hour'), this.val('sky')); else if (k === 'coins') { this.coins.turn(v); this.coins.reset(); } else if (k === 'paint') this.paint.draw(v); else if (this.sound.on !== v) this.sound.toggle();
+    if (k === 'ride') this.rider(v === 'ski' ? 'ski' : 'board', v === 'goofy'); else if (k === 'hour' || k === 'sky') this.weather(this.val('hour'), this.val('sky')); else if (k === 'coins') { this.coins.turn(v); this.coins.reset(); } else if (k === 'paint') { this.paint.draw(v); legend($('keys'), this.device, v); } else if (this.sound.on !== v) this.sound.toggle();
   }
   // arrows and the controller walk down the trails and on into the options; paused there are only the options
   cursor(d) { const n = this.routes.length, m = this.opts.length, title = !$('title').hidden, i = this.cur ?? (title ? this.run : n - (d > 0)); this.point(title ? (i + d + n + m) % (n + m) : n + (i - n + d + m) % m); }
@@ -72,7 +72,7 @@ class Game {
   }
   again() { this.choose(this.run); this.play(); }
   // help follows whatever was touched last
-  by(d) { if (d === this.device) return; this.device = d; legend($('keys'), d); if (this.hintT > 0) $('hint').textContent = hint(d); if (!$('help').hidden) help($('ctl'), $('tips'), d, this.ride.kind, this.w.park.turns.length); }
+  by(d) { if (d === this.device) return; this.device = d; legend($('keys'), d, this.paint.out); if (this.hintT > 0) $('hint').textContent = this.paint.out ? armed(d) : hint(d); if (!$('help').hidden) help($('ctl'), $('tips'), d, this.ride.kind, this.w.park.turns.length); }
   choose(i) {
     this.run = i = clamp(i, 0, this.routes.length - 1); store.set('trail', this.routes[i].n); [...$('runs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); const p = this.routes[i].pts, [x, z] = p[0], n = p.find(q => Math.hypot(q[0] - x, q[1] - z) > 14) ?? p[1]; this.ride.reset(x, z, Math.atan2(n[0] - x, n[1] - z)); this.me.fig.ready = false; this.c.blend = 0; this.c.snap = true; this.foot = [null, null]; this.paused = false; this.trail = null; this.mouse = false; this.coins.reset(); this.crowd.move(this.ride); this.paint.reset(); this.markMap();
   }
@@ -94,7 +94,7 @@ class Game {
   }
   read() {
     const k = (...c) => c.some(q => this.keys.has(q)) ? 1 : 0, i = this.input, h = this.held; let st = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA') + (this.drag ?? 0), tu = k('ArrowUp', 'KeyW') || h.tuck, br = k('ArrowDown', 'KeyS') || h.brake, j = k('Space') || h.jump, f = k('KeyX') - k('KeyZ') + (this.pull ?? 0);
-    i.steer = st; i.tuck = tu ? 1 : 0; i.brake = +br || 0; i.jump = !!j; i.flip = Math.sign(f); i.style = !!(k('KeyV') || h.style); i.fire = !!(k('KeyF') || h.fire || this.trig); i.gx = i.gy = 0; this.pad.ride(i); if (this.paint.out) { this.sx = i.gx; this.sy = i.gy; i.gx = i.gy = 0; } i.steer = clamp(i.steer, -1, 1); return i;
+    i.steer = st; i.tuck = tu ? 1 : 0; i.brake = +br || 0; i.jump = !!j; i.flip = Math.sign(f); i.style = !!(k('KeyV') || h.style); i.fire = !!(k('KeyF') || h.fire || this.trig); i.gx = i.gy = 0; this.pad.ride(i, this.paint.out); if (this.paint.out) { this.sx = i.gx; this.sy = i.gy; i.gx = i.gy = 0; } i.steer = clamp(i.steer, -1, 1); return i;
   }
   // the controller works the menus too
   pads(dt) {
@@ -126,7 +126,7 @@ class Game {
     for (let i = 0; i < 2; i++) { const f = fig.foot[i], sk = clamp(r.brake * .9 + r.skid * .7, 0, 1); put(i, f.x, f.z, .055 + .26 * sk + .35 * (r.tumble > 0), clamp(.16 + .62 * sn.loose + .42 * e, 0, 1) * (1 - .4 * sk), .25 + .7 * Math.max(e, sk)); }
   }
   gold(dt) { const C = this.coins; C.update(dt, this.cam.position); for (const { c, v } of C.take(this.ride, this.t) ?? []) { this.sound.coin(C.streak, c.big); this.pad.rumble(c.big ? .5 : .12, .3, c.big ? 160 : 40); this.spray.drops({ x: c.x, y: c.y, z: c.z }, { x: this.ride.vx * .7, y: 1.5, z: this.ride.vz * .7 }, [1.6, .95, .22], c.big ? 60 : 14, c.big ? 4 : 2, c.big ? .16 : .11); if (c.big) this.toast('Big coin', `+${v}`, 1); } }
-  gun() { this.option('paint'); this.toast(this.paint.out ? 'Paintball gun out' : 'Paintball gun away', '', 0); if (this.paint.out) { this.hintT = 6; $('hint').textContent = armed(this.device); $('hint').classList.add('on'); } }
+  gun() { this.option('paint'); this.toast(this.paint.out ? 'Paintball gun out' : 'Paintball gun away', '', 0); if (this.paint.out) { this.hintT = 6; $('hint').textContent = armed(this.device); $('hint').classList.add('on'); } else if (this.hintT > 0) $('hint').textContent = hint(this.device); }
   see(e) { this.mouse = true; this.px = e.clientX / innerWidth * 2 - 1; this.py = 1 - e.clientY / innerHeight * 2; }
   // the marker: where it points, who it has found, when it fires. A mouse has to be exact, a thumb gets help, and keys and touch find the nearest rider by themselves
   arm(dt, inp) {
