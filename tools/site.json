@@ -9,5 +9,9 @@
  {"key": "whistler", "slug": "whistler", "id": "whistler", "place": "British Columbia", "runs": 9, "drop": 4970, "alt": "Skiing down Burnt Stew Trail in the Whistler Blackcomb game, with Blackcomb across the valley"},
  {"key": "heavenly", "slug": "heavenly", "id": "heavenly", "place": "California and Nevada", "runs": 9, "drop": 1970, "alt": "Skiing the moguls of Ellie’s in the Heavenly game, high above Lake Tahoe"},
  {"key": "palisades", "slug": "palisades-tahoe", "id": "palisades-tahoe", "place": "California", "runs": 9, "drop": 1790, "alt": "Skiing down Werner’s Schuss in the Palisades Tahoe game, with KT-22 on the left and white mountains ahead"},
- {"key": "bigsky", "slug": "big-sky", "id": "big-sky", "place": "Montana", "runs": 9, "drop": 3430, "alt": "Skiing out of the Big Couloir in the Big Sky game, with the tram station and the Gallatin Range ahead"}
+ {"key": "bigsky", "slug": "big-sky", "id": "big-sky", "place": "Montana", "runs": 9, "drop": 3430, "alt": "Skiing out of the Big Couloir in the Big Sky game, with the tram station and the Gallatin Range ahead"},
+ {"key": "stratton", "slug": "stratton", "id": "stratton", "place": "Vermont", "runs": 9, "drop": 1880, "alt": "Skiing down Standard in the Stratton game, beside the summit gondola, with the village and the hills of Vermont ahead"},
+ {"key": "verbier", "slug": "verbier", "id": "verbier", "place": "Switzerland", "runs": 9, "drop": 4080, "alt": "Skiing down the FIS run in the Verbier game, with the chalets of the village spread over the slope below"},
+ {"key": "zermatt", "slug": "zermatt", "id": "zermatt", "place": "Switzerland", "runs": 9, "drop": 3240, "alt": "Skiing down from the Gornergrat in the Zermatt game, with the Matterhorn ahead"},
+ {"key": "sellaronda", "slug": "sellaronda", "near": [{"id": "val-gardena", "name": "Val Gardena"}, {"id": "alta-badia", "name": "Alta Badia"}], "place": "Dolomites, Italy", "runs": 9, "drop": 2970, "alt": "Skiing down Sas Betit in the Sellaronda game, under rock towers of the Dolomites"}
 ]
