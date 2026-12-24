@@ -94,7 +94,7 @@ class Game {
   }
   read() {
     const k = (...c) => c.some(q => this.keys.has(q)) ? 1 : 0, i = this.input, h = this.held; let st = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA') + (this.drag ?? 0), tu = k('ArrowUp', 'KeyW') || h.tuck, br = k('ArrowDown', 'KeyS') || h.brake, j = k('Space') || h.jump, f = k('KeyX') - k('KeyZ') + (this.pull ?? 0);
-    i.steer = st; i.tuck = tu ? 1 : 0; i.brake = +br || 0; i.jump = !!j; i.flip = Math.sign(f); i.style = !!(k('KeyV') || h.style); i.fire = !!(k('KeyF') || h.fire || this.trig); i.gx = i.gy = 0; this.pad.ride(i, this.paint.out); if (this.paint.out) { this.sx = i.gx; this.sy = i.gy; i.gx = i.gy = 0; } i.steer = clamp(i.steer, -1, 1); return i;
+    i.steer = st; i.tuck = tu ? 1 : 0; i.brake = +br || 0; i.jump = !!j; i.flip = Math.sign(f); i.style = !!(k('KeyV') || h.style); i.fire = !!(k('KeyF') || h.fire || this.trig); i.gx = i.gy = 0; this.pad.ride(i, this.paint.out, this.ride.air); if (this.paint.out) { this.sx = i.gx; this.sy = i.gy; i.gx = i.gy = 0; } i.steer = clamp(i.steer, -1, 1); return i;
   }
   // the controller works the menus too
   pads(dt) {

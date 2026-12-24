@@ -14,13 +14,13 @@ Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=
 | Action | Keyboard and mouse | Xbox controller |
 | --- | --- | --- |
 | Turn, and spin in the air after a jump | Left / Right (or A / D) | Left stick or D-pad |
-| Tuck | Up (or W) | RT, or left stick up |
+| Tuck | Up (or W) | RT, or left stick forward |
 | Brake | Down (or S) | LT |
 | Jump: hold to crouch, release to jump | Space | A |
 | Grab: hold in the air, a direction picks the grab | Space and an arrow | A and the right stick |
 | Style in the air: daffy, spread eagle, tail poke | V and an arrow | B and the right stick |
 | Butter: press on the nose or tail and turn | V | B |
-| Backflip / frontflip | Z / X | LB / RB |
+| Backflip / frontflip | Z / X | Left stick back / forward in the air, or LB / RB |
 | Paintball gun out or away | G | D-pad up |
 | Aim and fire | Mouse and click, or F | Right stick, RT. While the gun is out, tuck with the left stick |
 | Goggle view | C | Y |
