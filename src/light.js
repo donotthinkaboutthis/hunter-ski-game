@@ -6,14 +6,14 @@ import { M, SUN, MID, W, H } from './world.js';
 export const U = { // uniforms shared by reference between all materials
   uSun: { value: SUN }, uL: { value: Array.from({ length: 18 }, () => new THREE.Vector3()) }, uTime: { value: 0 }, uSunMap: { value: null }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector3() },
   uSlope: { value: null }, uMask: { value: null }, uLane: { value: null }, uGrain: { value: null }, uHeight: { value: null }, uFarHeight: { value: null }, uMidHeight: { value: null }, uMid: { value: null }, uTone: { value: null }, uFarHills: { value: null },
-  uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() }, uLamp: { value: null }, uGust: { value: 0 },
+  uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() }, uLamp: { value: null }, uFire: { value: new THREE.Vector4() }, uGust: { value: 0 },
   uPark: { value: null }, uParkB: { value: (M.parks ?? []).map(() => new THREE.Vector4()) }, uParkV: { value: (M.parks ?? []).map(() => 0) }, uParkS: { value: new THREE.Vector2(1, 1) },
 };
 // the light of the hour and the weather, filled in by hours.js. K holds switches and amounts
 export const LIGHT = 'uniform vec3 uL[18];\n' + ['SUNC', 'AMB0', 'AMB1', 'BNC0', 'BNC1', 'TOP', 'AIR', 'MIST', 'SKY0', 'SKY1', 'LOW', 'CLOUD', 'FOG'].map((n, i) => `#define ${n} uL[${i}]\n`).join('') + ['DECK', 'FOGD', 'MISTK', 'DIRECT', 'NIGHT', 'LAMPK', 'FRESH', 'WIND', 'CLEAR', 'GLOW', 'WARM', 'PIXK'].map((n, i) => `#define ${n} uL[${13 + (i / 3 | 0)}].${'xyz'[i % 3]}\n`).join('');
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-${LIGHT}uniform vec3 uSun, uFocus; uniform float uTime, uPix; uniform sampler2D uSunMap, uMask, uTone, uLamp; uniform sampler2DShadow uShadow, uBase; uniform mat4 uShadowM, uBaseM;
+${LIGHT}uniform vec3 uSun, uFocus; uniform vec4 uFire; uniform float uTime, uPix; uniform sampler2D uSunMap, uMask, uTone, uLamp; uniform sampler2DShadow uShadow, uBase; uniform mat4 uShadowM, uBaseM;
 #define sat(x) clamp(x,0.,1.)
 const vec3 SNOWA=vec3(.905,.935,.965); const float TAU=6.2831853;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -24,8 +24,10 @@ vec3 air(vec3 c,vec3 o,vec3 d,float t){
   c=c*T+(AIR+SUNC*(.03*mu*mu+.10*pow(mu,14.)))*(1.-T);
   float k=clamp(d.y*t/140.,-14.,14.), f=abs(k)<1e-3?1.:(1.-exp(-k))/k, pt=1.1e-4*MISTK*exp(-(o.y-${M.mist}.)/140.)*t*f*smoothstep(150.,900.,t);
   c=mix(c,MIST+SUNC*(.02+.08*mu*mu*mu*mu),1.-exp(-pt)); if(FOGD>0.) c=mix(c,FOG+SUNC*(.05+.40*pow(mu,6.)),1.-exp(-t*FOGD)); return c; }
+// the flame of the rocket: where it is and how bright
+vec3 fire(vec3 P,vec3 N){ if(uFire.w<=0.) return vec3(0.); vec3 d=uFire.xyz-P; float q=dot(d,d); return vec3(1.,.47,.15)*uFire.w*(.2+.8*max(0.,dot(N,d))*inversesqrt(q+.01))/(.6+q); }
 // the floods on their poles: r how bright, gb where the light comes from
-vec3 lamps(vec3 P,vec3 N,float up){ if(LAMPK<=0.) return vec3(0.); vec4 l=texture(uLamp,P.xz/vec2(${W}.,${H}.)); vec2 d=(l.gb-.5)*2.; vec3 L=normalize(vec3(d.x,.75,d.y)); return vec3(1.,.93,.84)*LAMPK*l.r*l.r*(.18+.82*max(0.,dot(N,L)))*exp(-max(0.,up-7.)*.35); }
+vec3 lamps(vec3 P,vec3 N,float up){ vec3 f=fire(P,N); if(LAMPK<=0.) return f; vec4 l=texture(uLamp,P.xz/vec2(${W}.,${H}.)); vec2 d=(l.gb-.5)*2.; vec3 L=normalize(vec3(d.x,.75,d.y)); return f+vec3(1.,.93,.84)*LAMPK*l.r*l.r*(.18+.82*max(0.,dot(N,L)))*exp(-max(0.,up-7.)*.35); }
 // inside the survey the laser-scanned canopy shades the snow, outside only one hill shades the next
 float hillSun(vec2 p){ return textureLod(uTone,(p-vec2(${MID.x0}.,${MID.z0}.))/${MID.n * MID.r}.,0.).g; }
 float rim(vec2 p){ return min(min(p.x,${W}.-p.x),min(p.y,${H}.-p.y)); }

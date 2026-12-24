@@ -20,7 +20,8 @@ Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=
 | Grab: hold in the air, a direction picks the grab | Space and an arrow | A and the right stick |
 | Style in the air: daffy, spread eagle, tail poke | V and an arrow | B and the right stick |
 | Butter: press on the nose or tail and turn | V | B |
-| Backflip / frontflip | Z / X | Left stick back / forward in the air, or LB / RB |
+| Rocket for flat stretches | Hold Shift | Hold LB or RB |
+| Backflip / frontflip | Z / X | Left stick back / forward in the air |
 | Paintball gun out or away | G | D-pad up |
 | Aim and fire | Mouse and click, or F | Right stick, RT. While the gun is out, tuck with the left stick |
 | Goggle view | C | Y |
