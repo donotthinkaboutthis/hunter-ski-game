@@ -57,7 +57,9 @@ Breckenridge:
 - 192 named trails, 35 lifts and carpets, 2,547 buildings: OpenStreetMap data through Overture Maps. Trail lines are moved to the middle of their open snow
 - Buildings: 809 houses near the slopes are put together from roof shapes measured by lidar. The main lodges are modelled by hand after photos
 - Mountains out to 40 km: USGS 3DEP heights, with woods, rock and snow from a Sentinel-2 image of February 2023
-- Terrain parks: Park Lane, Freeway, Highway 9 and El Dorado, where [the park guide](https://www.breckenridgeskiandsport.com/?p=3702) and the map put them
+- Terrain parks where the resort has had them since the winter of 2023 ([news](https://unofficialnetworks.com/2023/10/27/breckenridge-terrain-parks-2023/),
+  [trail map 2025-26](https://www.breckenridge.com/-/aemasset/sitecore/breckenridge/maps/winter-2025-2026/20250926_BR_winter-trail_map_001.pdf)): the large one on
+  Freeway, a medium one on the lower half of American, a small one on El Dorado, and a banked slalom with twelve gates on Park Lane. Which stretch of American it is, is a guess
 
 Trail widths, moguls, grooming, signs, facades and lift details are approximations. So are the order and the sizes of the jumps and rails, which the
 mountain changes all winter.

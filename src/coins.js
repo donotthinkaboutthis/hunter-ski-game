@@ -26,6 +26,7 @@ export class Coins {
     }
     // over a jump they hang where a rider at the right speed will fly
     for (const j of w.park.jumps) { const x0 = j.x + j.dx * j.R, z0 = j.z + j.dz * j.R, y0 = w.height(x0, z0), v = SPEED[j.kind], up = v * (y0 - w.height(x0 - j.dx * .7, z0 - j.dz * .7)) / .7 + 1.5; set++; let peak = null; for (let t = .16; t < 2.4; t += j.kind === 'huge' || j.kind === 'large' ? .22 : .2) { const x = x0 + j.dx * v * t, z = z0 + j.dz * v * t, y = y0 + up * t - 4.9 * t * t; if (y < w.height(x, z) + .35) break; this.put(x, y + 1, z, false, set); if (!peak || y > peak[1]) peak = [x, y, z]; } if (peak && /large|huge/.test(j.kind)) this.put(peak[0], peak[1] + 3.1, peak[2], true, set); }
+    for (const b of w.park.turns) { set++; for (const [x, z] of b.line) this.put(x, w.height(x, z) + lift, z, false, set); }
     for (const f of w.park.rails) { set++; for (let d = 1; d < f.H; d += 1.9) this.put(f.p[0][0] + f.dx * d, w.park.top(f, d)[0] + 1.05, f.p[0][2] + f.dz * d, false, set); }
   }
   build() {

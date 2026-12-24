@@ -155,6 +155,11 @@ export class Props {
       for (let i = 0; i + 1 < n; i++) B.tube(I4, at(i, 0, -f.w), at(i + 1, 0, -f.w), f.w, f.w, c, 9, 3);
       for (let k = 0, m = Math.max(2, Math.round(f.L / 2.6)); k <= m; k++) { const i = Math.min(n - 1, Math.round((k + .06) / (m + .12) * (n - 1))), a = at(i, 0, -f.w); B.tube(I4, [a[0], w.height(a[0], a[2]) - .4, a[2]], a, .045, .045, STEEL, 6, 3); }
     }
+    // the gates of the banked slalom: a short pole where the riders pass, a tall one behind it, and a cloth between the two
+    for (const b of P.turns) {
+      const B = this.at(b.x, b.z), rx = -b.dz * b.side, rz = b.dx * b.side, c = lin(b.side > 0 ? '#d8322a' : '#1f5fc4'), p = (u, y) => { const x = b.x + rx * u, z = b.z + rz * u; return [x, w.height(x, z) + y, z]; };
+      B.tube(I4, p(0, -.4), p(0, .62), .03, .03, c, 7); B.tube(I4, p(-.95, -.4), p(-.95, 1.75), .024, .02, c, 7); B.quad(p(0, .16), p(0, .56), p(-.95, 1.6), p(-.95, .5), c, undefined, 10); w.addPost(b.x, b.z, .04, 'gate');
+    }
     const G = P.gates; if (!G.length) return; const c = document.createElement('canvas'); c.width = 1024; c.height = 128 * G.length; const g = c.getContext('2d'), Q = { P: [], N: [], T: [] };
     G.forEach((q, i) => {
       const y0 = i * 128; g.fillStyle = '#d9541a'; g.fillRect(0, y0, 1024, 128); g.fillStyle = '#fff'; g.fillRect(0, y0 + 8, 1024, 4); g.fillRect(0, y0 + 116, 1024, 4); g.textAlign = 'center'; g.textBaseline = 'middle'; let s = 84; do g.font = `700 ${s -= 2}px "Barlow Semi Condensed", Arial Narrow, sans-serif`; while (g.measureText(q.n.toUpperCase()).width > 740); g.fillText(q.n.toUpperCase(), 512, y0 + 68); for (const x of [90, 934]) symbol(g, 'park', x, y0 + 64, 34);

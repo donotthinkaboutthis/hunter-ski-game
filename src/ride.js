@@ -15,7 +15,7 @@ export class Ride {
   constructor(world) { this.w = world; this.kind = 'ski'; this.goofy = false; this.g = { x: 0, z: 0 }; this.obs = []; this.g2 = { x: 0, z: 0 }; this.reset(915, 1597, 0); }
   reset(x, z, yaw) {
     const w = this.w; Object.assign(this, { x, z, y: w.height(x, z), vx: 0, vy: 0, vz: 0, spd: 0, dir: yaw, yaw, steer: 0, lean: 0, tuck: 0, brake: 0, load: 0, air: false, airT: 0, est: 0, big: false, spin: 0, spinRate: 0, flip: 0, flipRate: 0, flipN: 0, flipDir: 0, grab: 0, grabT: 0, ground: 9, land: 0, tumble: 0, safe: 1, skid: 0, prevJump: false, popped: false, pop: 9,
-      sw: false, grabN: 'Indy', state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], chain: 0, last: -99, rail: null, wait: 0, free: false, press: 0, pressing: false, spun: 0, swT: 0, style: 0, styleN: 'Shifty', styleT: 0, stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
+      sw: false, grabN: 'Indy', state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], chain: 0, gate: 0, gateT: 0, last: -99, rail: null, wait: 0, free: false, press: 0, pressing: false, spun: 0, swT: 0, style: 0, styleN: 'Shifty', styleT: 0, stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
     this.normal(); return this;
   }
   say(type, a, b, tone = 0) { this.events.push({ type, a, b, tone }); }
@@ -31,6 +31,7 @@ export class Ride {
     this.wait -= dt; this.air ? this.fly(i, dt) : this.rail ? this.grind(i, dt) : this.glide(i, dt);
     if (!this.rail) this.hit(); this.prevJump = i.jump; this.pop += dt; this.ground += this.air ? 0 : dt;
     this.x = clamp(this.x, 12, W - 12); this.z = clamp(this.z, 12, H - 12);
+    for (const b of this.w.park.turns) if ((ox - b.x) * b.dx + (oz - b.z) * b.dz < 0 && (this.x - b.x) * b.dx + (this.z - b.z) * b.dz >= 0) this.pass(b);
     this.dist += Math.hypot(this.x - ox, this.z - oz); if (this.y < oy) this.drop += oy - this.y; this.top = Math.max(this.top, this.spd); this.settle(i, dt);
   }
   glide(i, dt) {
@@ -136,6 +137,11 @@ export class Ride {
     const f = this.rail, L = this.railL, brd = this.kind === 'board', slid = this.slid > .45 * L, pr = Math.abs(this.pressed) > .4 * L, nose = this.pressed > 0 ? 'nose' : 'tail', name = slid ? pr ? nose + 'slide' : brd ? `${this.face > 0 ? 'backside' : 'frontside'} boardslide` : f.w > .15 ? 'box slide' : 'rail slide' : pr ? nose + ' press' : brd ? '50-50' : 'straight slide', up = Math.max(this.vy, 0) + this.vy * .4 * (this.vy < 0) + (pop ? 2.2 + 2.2 * this.load : .5), on = this.on;
     this.rail = null; this.wait = .3; const s = this.spin, r = this.spinRate; this.load = 0; this.leave(hs, up); this.spin = s; this.spinRate = r; this.free = true; this.popped = pop; if (this.state !== 'ride' || L < 1.5) return;
     this.award((on ? `${on} on, ` : '') + name + (this.ups ? this.ups > 1 ? ` with ${this.ups} switch-ups` : ' with a switch-up' : ''), `${Math.round(L)} m of ${ON[f.kind]}`, 100 + L * (18 + 16 * slid + 16 * pr) + 160 * this.ups + on * .9);
+  }
+  // the banked slalom: round the outside of a gate counts, and more when none was missed
+  pass(b) {
+    const u = ((this.z - b.z) * b.dx - (this.x - b.x) * b.dz) * b.side, n = this.w.park.turns.length; if (Math.abs(u) > 12 || this.state !== 'ride' || this.passed.has(b)) return; this.passed.add(b); if (u < 0 || this.tumble > 0) { if (this.gate > 1 && u < 0) this.say('miss', 'Missed a gate', 'Ride round the outside of each one'); this.gate = 0; return; }
+    if (!b.i) { this.gate = 0; this.gateT = this.clock; } this.gate = this.gate === b.i ? b.i + 1 : 0; if (this.gate === n) this.award('Clean banked slalom', `${n} gates in ${(this.clock - this.gateT).toFixed(1)} s`, 1500); else this.award('Banked turn', `Gate ${b.i + 1} of ${n}`, 120);
   }
   fall(why) { if (this.tumble > 0 || this.state !== 'ride') return; this.tumble = 1.5; this.falls++; this.spd *= .45; this.vx *= .45; this.vz *= .45; this.load = 0; this.grab = 0; this.spin = this.flip = 0; this.big = this.free = this.pressing = false; this.rail = null; this.press = this.style = 0; this.say('fall', why, 'Back on your feet in a second', 2); }
   hit() {

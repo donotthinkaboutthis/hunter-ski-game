@@ -9,16 +9,19 @@ const C = .5, SIZES = { // run up to the lip, height of the lip, flat top, half 
 const RAILS = { // clearance over the snow at the start, half width, what it is built from, and its shape
   box: { c: .42, w: .24 }, rail: { c: .55, w: .06 }, tube: { c: .50, w: .16 }, rainbow: { c: .35, w: .07, arc: 1.15 }, flatdown: { c: .45, w: .20, flat: .45 }, kink: { c: .55, w: .06, flat: .33, kink: 1 }, wide: { c: .30, w: .55 } };
 
+// a banked slalom: how far its line swings out to each side, the radius of its turns, and the height of the wall round each of them
+const TURN = { A: 6.5, R: 11, h: 1.7 };
+
 export class Park {
   constructor(w) {
-    this.w = w; this.layers = []; this.rails = []; this.jumps = []; this.gates = []; const lines = [];
+    this.w = w; this.layers = []; this.rails = []; this.jumps = []; this.gates = []; this.turns = []; const lines = [];
     for (const P of M.parks ?? []) {
-      // a line is a list of points, or from where to where it runs down the trail of its name
-      const p = { ...P, lines: P.lines.map(l => { if (l.p[0].length) return l; const t = w.info.trails.find(t => t.n === l.n && !t.more), [a, b] = l.p; return { ...l, p: cut(t.p, a, b), on: l.on.map(([k, s, ...r]) => [k, s - a, ...r]), gate: l.gate && [(l.gate[0] ?? l.gate) - a, l.gate[1] ?? 0] }; }) };
+      // a line is a list of points, or from where to where it runs down the trail of its name. d tells two trails of one name apart
+      const p = { ...P, lines: P.lines.map(l => { if (l.p[0].length) return l; const t = w.info.trails.find(t => t.n === l.n && (l.d ? t.d === l.d : !t.more)), [a, b] = l.p; return { ...l, p: cut(t.p, a, b), on: l.on.map(([k, s, ...r]) => [k, s - a, ...r]), gate: l.gate && [(l.gate[0] ?? l.gate) - a, l.gate[1] ?? 0] }; }) };
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const PAD = Math.max(26, ...p.lines.flatMap(l => l.on.map(f => Math.abs(f[2] ?? 0) + 13))); for (const [x, z] of p.lines.flatMap(l => l.p)) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
       x0 = Math.floor(x0 - PAD); z0 = Math.floor(z0 - PAD); const nx = Math.ceil((x1 + PAD - x0) / C), nz = Math.ceil((z1 + PAD - z0) / C), l = { x0, z0, nx, nz, h: new Float32Array(nx * nz), m: new Float32Array(nx * nz) }; this.layers.push(l); lines.push(...p.lines.map(q => ({ ...q, ...measure(q.p) })));
     }
-    for (const q of lines) for (const f of q.on) if (SIZES[f[0]]) this.jump(q, f); for (const q of lines) for (const f of q.on) if (RAILS[f[0]]) this.rail(q, f);
+    for (const q of lines) for (const f of q.on) if (f[0] === 'turn') this.turn(q, f); for (const q of lines) for (const f of q.on) if (SIZES[f[0]]) this.jump(q, f); for (const q of lines) for (const f of q.on) if (RAILS[f[0]]) this.rail(q, f);
     for (const q of lines) if (q.gate !== null) { const [s, o] = [q.gate ?? 14].flat(), g = q.at(s); if (o) { g.x -= g.dz * o; g.z += g.dx * o; } this.gates.push({ ...g, n: q.sign ?? q.n, w: q.wide ?? 9 }); }
     for (const f of this.rails) { f.cum = [0]; for (let i = 1; i < f.p.length; i++) f.cum.push(f.cum[i - 1] + Math.hypot(...f.p[i].map((v, k) => v - f.p[i - 1][k]))); f.L = f.cum.at(-1); const m = f.p[f.p.length >> 1]; f.mx = m[0]; f.mz = m[2]; }
   }
@@ -32,6 +35,12 @@ export class Park {
     let end = N - 1; while (end > 40 && y[end] < .02) end--; const len = end * D;
     this.stamp(ox, oz, a, len, W + 5, (t, u) => { if (t < 0 || t > len) return 0; const i = Math.min(N - 2, t / D | 0), f = t / D - i, h = y[i] + (y[i + 1] - y[i]) * f, k = Math.abs(u) - W; return k < 0 ? h : Math.max(0, h - .8 * k * k / (k + .8)); }, (t, u) => Math.abs(u) < W ? Math.max(t > R - .42 && t < R + .1 ? 1 : 0, Math.abs(t - R - T) < .3 && !S.round ? .55 : 0, Math.abs(Math.abs(u) - W + .22) < .2 && t > R * .45 && t < R ? .9 : 0) : 0);
     this.jumps.push({ kind, x: ox, z: oz, dx: a.dx, dz: a.dz, R, T, len, lip, w: W, h: hL });
+  }
+  // a turn of the banked slalom: a wall round the outside of an arc, blue dye along its foot, and a gate on the inside. side: 1 where the line swings to the right
+  turn(q, [, s, side]) {
+    const a = q.at(s), { A, R, h } = TURN, L = 15, foot = .9, top = 4.3, d = (t, u) => Math.hypot(t - L, side * u + R - A) - R, k = (t, u) => 1 - smooth(.62, 1.12, Math.atan2(Math.abs(t - L), side * u + R - A));
+    this.stamp(a.x - a.dx * L, a.z - a.dz * L, a, 2 * L, A + 9, (t, u) => { const e = d(t, u); return e < foot ? 0 : h * k(t, u) * Math.max(0, e < top ? ((e - foot) / (top - foot)) ** 2 : 1 - Math.max(0, e - top - .6) * .42); }, (t, u) => Math.abs(d(t, u) - foot) < .22 ? .8 * k(t, u) : 0);
+    const o = side * (A - 3.4), at = (v, w) => [a.x + a.dx * v - a.dz * w, a.z + a.dz * v + a.dx * w]; this.turns.push({ i: this.turns.length, side, x: at(0, o)[0], z: at(0, o)[1], dx: a.dx, dz: a.dz, on: at(0, side * (A + 2.8)), line: [-.6, -.3, 0, .3, .6].map(f => at(Math.sin(f) * (R + 2), side * (A - R + Math.cos(f) * (R + 2)))) });
   }
   // into every sheet it touches: the first sheet that holds a place is the one that counts there
   stamp(ox, oz, a, len, W, H, K) {

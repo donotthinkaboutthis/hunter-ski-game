@@ -29,6 +29,7 @@ def trails(D):
     for _, k, g, n, t, p in raw:
         if k != 'piste' or g != 'LineString' or t.get('piste:type') not in ('downhill', 'snow_park'): continue
         if t['piste:type'] == 'snow_park': n, t = 'El Dorado Terrain Park', {'piste:difficulty': 'easy'}  # the one park that is mapped on its own
+        n = n and n.replace(' Terrain Park & Pipe', '')  # Freeway has had no pipe for years
         q = at(p); hh = [float(D[min(H - 1, max(0, int(z))), min(W - 1, max(0, int(x)))]) for x, z in (q[0], q[-1])]
         if hh[0] < hh[1]: q = q[::-1]
         d = {'novice': 'easy', 'extreme': 'expert'}.get(t.get('piste:difficulty'), t.get('piste:difficulty')); g = t.get('piste:grooming'); o.append(dict(n=n, d=d, p=q, groom=g not in WILD and (d in ('easy', 'intermediate') or g == 'classic' or n in GROOMED), bumps=n in BUMPS))

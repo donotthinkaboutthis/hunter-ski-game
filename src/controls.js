@@ -20,12 +20,13 @@ const ROWS = [
 const TIPS = ['Point down the hill to go fast, turn across it to slow down. Groomed snow is quick, loose snow by the trees is slow.', 'Hold the jump before a roll or a lip and let go at the top. Spins only start from a jump.'];
 const LAND = { ski: 'Let go of the turn to finish a spin. Forwards or backwards is fine, sideways is a fall.', board: 'Let go of the turn to finish a spin. A half turn is fine, you ride on with the other foot in front.' }, MORE = { ski: 'What you hold as you grab picks the grab: up for the tips, down for the tails, left for a mute, right for a Japan.', board: 'What you hold as you grab picks the grab: up for the nose, down for the tail, to the heels for a melon, up and to the heels for a method.' };
 const PARK = 'In the park, ride up the small ramp in front of a box or rail to lock on. Turn to slide it sideways, jump to pop off. Tricks within 5 seconds of each other are worth more each time.';
+const GATES = 'On the banked slalom ride round the outside of every gate.';
 const END = 'The clock stops at the base lodge. A run without a fall adds 1,000 points.';
 const keyed = (el, text) => { text.split(/\[(.+?)\]/).forEach((s, i) => { if (i % 2) { const k = document.createElement('kbd'); k.textContent = s; el.append(k); } else if (s.trim()) el.append(s); }); return el; }, make = (tag, ...kids) => { const e = document.createElement(tag); e.append(...kids); return e; };
 
-export function help(table, tips, by, kind) {
+export function help(table, tips, by, kind, gates) {
   const cols = by === 'touch' ? [3] : [1, 2]; table.replaceChildren(make('tr', make('th', ''), ...cols.map(c => make('th', ['', 'Keyboard', 'Xbox controller', 'Touch'][c]))), ...ROWS.filter(r => cols.some(c => r[c])).map(r => make('tr', make('td', r[0]), ...cols.map(c => keyed(document.createElement('td'), r[c])))));
-  tips.replaceChildren(...[...TIPS, LAND[kind], MORE[kind], PARK, END].filter(Boolean).map(t => make('li', t)));
+  tips.replaceChildren(...[...TIPS, LAND[kind], MORE[kind], gates ? PARK + ' ' + GATES : PARK, END].filter(Boolean).map(t => make('li', t)));
 }
 // the short version under the trail list, and the line shown as a run starts
 export function legend(list, by, kind) {

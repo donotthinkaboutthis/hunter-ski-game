@@ -2,30 +2,32 @@
 import { lodges } from './lodges.js';
 
 const LINE = [3330, 3590], high = y => { const t = Math.max(0, Math.min(1, (y - LINE[0]) / (LINE[1] - LINE[0]))); return t * t * (3 - 2 * t); }; // trees grow shorter between these heights
-const RUNS = /^(Silverthorne|Pioneer|Bliss|Euphoria|Delirium|Lost Horizon|Cimarron|Flapjack|Imperial Ridge|Northstar|Claimjumper|Park Lane|Freeway.*|.*4 O'Clock)$/;
+const RUNS = /^(Silverthorne|Pioneer|Bliss|Euphoria|Delirium|Lost Horizon|Cimarron|Flapjack|Imperial Ridge|Northstar|Claimjumper|Park Lane|Freeway|American|.*4 O'Clock)$/;
 
-// Terrain parks where the resort builds them (its park guide and OpenStreetMap): Park Lane and Freeway on Peak 8, Highway 9 down Bonanza and El Dorado
-// on Peak 9. What stands in them changes all winter, so the order and the sizes are a guess. A feature: kind, metres down the trail, metres to the right
-// of its middle, then length for rails or scale for jumps. The middle stays free. A long park is cut into stretches to keep its grid small. Last, the gate
+// Terrain parks where the resort has had them since the winter of 2023 (its trail map of 2025-26): the big one on Freeway, a medium one down the lower half of
+// American, a small one on El Dorado, and a banked slalom on Park Lane. What stands in them changes all winter, so the order and the sizes are a guess.
+// A feature: kind, metres down the trail, metres to the right of its middle, then length for rails or scale for jumps. The middle stays free. A long park is
+// cut into stretches to keep its grid small. Then the gate, what is written on it, and the grade where two trails share a name
+const turns = (s, n, side) => Array.from({ length: n }, (_, i) => ['turn', s + 24 * i, i % 2 ? -side : side]);
 const PARKS = [
-  ['Park Lane', [92, 235], [['box', 106, -5, 7], ['wide', 107, 5, 7], ['small', 152, -9.5], ['medium', 150, 10.5], ['rail', 214, -6, 9], ['rainbow', 215, 6, 8]], 96],
-  ['Park Lane', [240, 405], [['large', 246, 11], ['medium', 251, 27], ['large', 312, 11], ['medium', 322, -12], ['flatdown', 384, -9, 10], ['tube', 385, -4.5, 8], ['kink', 386, 5, 12]]],
-  ['Park Lane', [430, 585], [['huge', 436, -13], ['large', 440, 11], ['huge', 534, -13], ['large', 540, 11.5]]],
-  ['Park Lane', [600, 790], [['rainbow', 608, -10, 9], ['rail', 609, -5, 12], ['wide', 610, 5, 8], ['tube', 611, 9.5, 8], ['huge', 666, -12, .9], ['large', 744, -11.5], ['medium', 748, 10.5]]],
-  ['Park Lane', [800, 920], [['kink', 806, -8, 13], ['flatdown', 807, 4.5, 12], ['box', 808, 10, 9], ['medium', 854, -10.5], ['small', 855, 9], ['wide', 902, -5, 9], ['box', 903, 5, 7]]],
-  ['Freeway Terrain Park & Pipe', [10, 150], [['large', 44, -12], ['medium', 48, 11], ['large', 107, -12, .95], ['medium', 111, 11]], 20, 'Freeway'],
-  ['Freeway Terrain Park & Pipe', [170, 290], [['huge', 172, -14], ['large', 176, 12], ['kink', 262, -9, 12], ['flatdown', 263, 4.5, 11], ['rainbow', 264, 10, 9]]],
-  ['Freeway Terrain Park & Pipe', [350, 510], [['large', 352, -12], ['medium', 355, 11], ['huge', 460, 13], ['large', 466, 33]]],
-  ['Freeway Terrain Park & Pipe', [530, 635], [['large', 536, 11], ['box', 618, -5, 9], ['wide', 619, 5, 9]]],
-  ['Bonanza', [1004, 1180], [['small', 1032, 9.5], ['box', 1034, -4.5, 8], ['medium', 1090, -9.5], ['rail', 1092, 5, 10], ['flatdown', 1160, -6, 10], ['wide', 1161, 5, 8]], 1010, 'Highway 9'],
-  ['Bonanza', [1200, 1380], [['medium', 1202, -11], ['small', 1206, 9], ['medium', 1262, 10.5], ['rainbow', 1264, -5, 8], ['large', 1326, 11, .9], ['tube', 1330, -6, 7]]],
+  ['Freeway', [10, 150], [['box', 24, -5, 7], ['wide', 25, 5, 7], ['large', 44, -15], ['medium', 48, 12.5], ['large', 107, -13, .95], ['medium', 111, 12]], 18],
+  ['Freeway', [170, 290], [['huge', 172, -17], ['large', 176, 14.5], ['kink', 262, -9, 12], ['flatdown', 263, 4.5, 11], ['rainbow', 264, 10, 9]]],
+  ['Freeway', [300, 415], [['tube', 304, -8, 9], ['rail', 305, 5, 12], ['large', 352, -12.5, .85], ['medium', 355, 11.5]]],
+  ['Freeway', [418, 520], [['flatdown', 422, -8, 11], ['kink', 423, 5, 13], ['huge', 460, 16.5], ['large', 466, 36.5]]],
+  ['Freeway', [530, 635], [['large', 536, 14], ['box', 618, -5, 9], ['wide', 619, 5, 9]]],
+  ['Freeway', [645, 700], [['medium', 650, 11], ['medium', 654, -11]]],
+  ['American', [10, 175], [['box', 34, -5, 7], ['wide', 35, 5, 7], ['medium', 84, 11], ['small', 88, -10.5], ['medium', 142, -11.5], ['small', 146, 10.5]], 20, 'American', 'intermediate'],
+  ['American', [186, 350], [['flatdown', 190, -5, 10], ['rail', 191, 6, 10], ['medium', 232, 11.5], ['medium', 236, -11], ['large', 292, 12.5, .9], ['medium', 296, -11]], null, null, 'intermediate'],
+  ['American', [360, 500], [['rainbow', 364, -5, 8], ['tube', 365, 5.5, 8], ['medium', 412, 11], ['small', 416, -10], ['kink', 474, -5, 11], ['wide', 475, 5, 8]], null, null, 'intermediate'],
   ['El Dorado Terrain Park', [92, 245], [['roller', 108, 11], ['box', 136, 6, 6], ['wide', 137, 15, 6], ['small', 164, 11, .8], ['roller', 200, 11, .9], ['box', 226, 6, 7], ['rail', 227, 15, 6]], [96, 11], 'El Dorado'],
-].map(([n, p, on, gate, sign]) => ({ n, lines: [{ n, sign, gate: gate ?? null, wide: 10, p, on }] }));
+  ['Park Lane', [232, 384], turns(248, 6, 1), 232, 'Banked slalom'],
+  ['Park Lane', [384, 532], turns(392, 6, 1), 530, 'Finish'],
+].map(([n, p, on, gate, sign, d]) => ({ n, lines: [{ n, d, sign: sign ?? n, gate: gate ?? null, wide: 10, p, on }] }));
 
 export const M = {
   key: 'breckenridge', name: 'Breckenridge', lodges, data: 'mountains/breckenridge/data/', trees: 'mountains/breckenridge/trees/',
   lead: 'Ride the real Peaks 6 to 10, from the highest chairlift in North America down to the town. Every trail, lift and tree comes from survey data.',
-  about: 'Ski or snowboard the real Breckenridge, Colorado, in your browser. Seven runs over Peaks 6 to 10, terrain parks and tricks, built from survey data.',
+  about: 'Ski or snowboard the real Breckenridge, Colorado, in your browser. Eight runs over Peaks 6 to 10, terrain parks and tricks, built from survey data.',
   credit: 'Contains modified Copernicus Sentinel data 2023. Not affiliated with Breckenridge Ski Resort.',
   // the surveyed box in metres, its grid, and how heights are packed
   packed: true, rocky: true, soft: true, w: 6600, h: 6090, cell: 3, low: 2850, step: .03, reach: 48,
@@ -45,7 +47,8 @@ export const M = {
     { n: 'Bliss', d: 'intermediate', about: 'Peak 6: above the trees, then into them', path: ['Bliss', 'Euphoria', 'Delirium', 'Lost Horizon'], home: 'Down at Zendo' },
     { n: 'Cimarron', d: 'advanced', about: 'Peak 10: steep and fast', path: ['Cimarron', 'Flapjack'], home: 'Down at the Falcon' },
     { n: 'Imperial Bowl', d: 'expert', about: 'Peak 8: from 12,840 ft down to the base', path: ['Imperial Ridge', [[2016, 3309], [2190, 3292], [2367, 3258]], 'Horseshoe Bowl North Exit', 'Columbine', 'Claimjumper'], home: 'Down at Peak 8' },
-    { n: 'Park Lane', d: 'park', about: 'The terrain park: jumps, boxes and rails', path: ['Park Lane'], home: 'Down at Peak 8' },
+    { n: 'Freeway', d: 'park', about: 'The big terrain park on Peak 8: jumps, boxes and rails', path: ["Lower 4 O'Clock", 'Freeway'], home: 'Down at Peak 8' },
+    { n: 'Park Lane', d: 'park', about: 'The banked slalom: twelve gates round banked turns', path: ['Park Lane'], home: 'Down at Peak 8' },
   ],
   parks: PARKS,
   first: 'Pioneer',
