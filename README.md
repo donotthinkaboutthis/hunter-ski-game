@@ -1,6 +1,7 @@
-# Hunter Mountain Ski and Snowboard
+# Ski and Snowboard on real mountains
 
-A downhill game in the browser, on the real front side of Hunter Mountain, New York. No install and no build step.
+A downhill game in the browser on two real ski areas, built from survey data: the front side of Hunter Mountain, New York, and Peaks 6 to 10 of
+Breckenridge, Colorado. No install and no build step.
 
 ## Play it locally
 
@@ -8,7 +9,7 @@ Any static file server works:
 
     python3 -m http.server 8000
 
-Then open http://localhost:8000. It needs WebGL 2 and hardware acceleration.
+Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=breckenridge for Breckenridge. It needs WebGL 2 and hardware acceleration.
 
 | Action | Keyboard and mouse | Xbox controller |
 | --- | --- | --- |
@@ -34,10 +35,13 @@ the D-pad pick, A starts, B goes back. Touch works too.
 ## Put it on pow.mx-k.com
 
     python3 tools/site.py ../powder-per-dollar/public hunter
+    python3 tools/site.py ../powder-per-dollar/public breckenridge
 
-This copies the game into that site's `public/explore/hunter/`. Pushing the site's `main` branch deploys it.
+This copies the game into that site's `public/explore/hunter/` and `public/explore/breckenridge/`. Pushing the site's `main` branch deploys it.
 
 ## What is real
+
+Hunter Mountain:
 
 - Terrain: 1 m USGS 3DEP lidar survey, smoothed to a 2 m grid
 - Trees: 144,637 on the ski area, placed and sized from the lidar point cloud, and more around it from satellite tree cover
@@ -45,6 +49,15 @@ This copies the game into that site's `public/explore/hunter/`. Pushing the site
 - Mountains out to 10 km: 10 m USGS 3DEP heights, with conifers, bare hardwoods and open snow told apart in a Sentinel-2 image from February 2026
 - Buildings: footprints from the map, heights and roofs from lidar, facades modelled by hand after photos
 - Terrain parks: Park Avenue and Park Ave West stand where [the mountain runs them](https://www.huntermtn.com/activities/empire-terrain-parks)
+
+Breckenridge:
+
+- Terrain: 1 m USGS 3DEP lidar survey on a 3 m grid, 6.6 by 6.1 km, from the town at 9,400 ft to the top of Peak 8
+- Trees: 698,723, each one seen by the laser, told apart as spruce, lodgepole pine and aspen by height, slope and the satellite image
+- Trails, 24 lifts and 1,738 buildings: OpenStreetMap data through Overture Maps. Trail lines are moved to the middle of their open snow
+- Buildings: 805 houses near the slopes are put together from roof shapes measured by lidar. The main lodges are modelled by hand after photos
+- Mountains out to 40 km: USGS 3DEP heights, with woods, rock and snow from a Sentinel-2 image of February 2023
+- Terrain parks: Park Lane, Freeway, Highway 9 and El Dorado, where [the park guide](https://www.breckenridgeskiandsport.com/?p=3702) and the map put them
 
 Trail widths, moguls, grooming, signs, facades and lift details are approximations. So are the order and the sizes of the jumps and rails, which the
 mountain changes all winter.
@@ -57,4 +70,4 @@ mountain changes all winter.
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
 - `THIRD_PARTY.md` licenses and credits
 
-Inspired by [Downhill](https://github.com/ethanplusai/downhill) by Ethan (MIT). Not affiliated with Hunter Mountain or Vail Resorts.
+Inspired by [Downhill](https://github.com/ethanplusai/downhill) by Ethan (MIT). Not affiliated with Hunter Mountain, Breckenridge Ski Resort or Vail Resorts.

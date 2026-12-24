@@ -110,12 +110,12 @@ function shed(b) {
 export function lodges(at) {
   return {
     made(b) { return /Super|Gondola Stop|^Snowflake$|Coaster/.test(b.n ?? ''); },
-    row(B, b, w, cx, cz) {
+    row(B, b, w, cx, cz, n, both) {
       const f = MAIN[b.n]; if (f) { f(B, w); return true; } const g = COLORADO.findIndex(q => !b.n && Math.hypot(q[0] - cx, q[1] - cz) < 14 && b.h > 7); if (g >= 0) { grandColorado(B, w, g); return true; }
       const h = Math.abs(Math.round(cx * 7 + cz * 13)), hut = !b.w?.length && shed(b); if (!b.w?.length) return false; const big = b.w.some(q => q[5] > 90 && q[2] - q[1] > 120), W = measured(b); let lo = 1e9; for (const [x, z] of b.p) lo = Math.min(lo, w.height(x, z));
       let S = { ...LOOKS[h % LOOKS.length], foot: big ? 3.1 : h % 3 ? .5 : 1.3, bay: big ? 4.4 : 3.9, plan: big ? ['wbw', 'wwb', 'bw', 'wbbw'][h % 4] : ['w', 'ws', 'W', 'wW'][h % 4], endPlan: big ? 'wbw' : 'ws', truss: big, ov: big ? 1 : .75, end: big ? .9 : .7, boards: h % 5 === 0 ? PANEL : LAP };
       if (/Beaver Run|Building 4/.test(b.n)) S = BEAVER; else if (cx > 5930 && cx < 6130 && cz > 2820 && cz < 3000 && b.h > 14) S = VILLAGE; else if (b.n === 'The Overlook') S = OVER; else if (hut) S = { ...HUT, low: BASE[h % 3], high: BASE[h % 3], truss: false, foot: .3, ov: .5, end: .5, bay: 3, plan: 'w', endPlan: 's' }; else if (/Hut|Patrol|Cabin/.test(b.n)) S = HUT; else if (Math.hypot(cx - 4340, cz - 2500) < 190) S = { ...HUT, low: BASE[h % 3], high: BASE[h % 3] }; else if (b.f > 110) { plain(B, w, S, W, lo - .6); return true; }
-      lodge(B, w, S, W, lo + .35); return true;
+      const [near, far] = both(); lodge(near, w, S, W, lo + .35); plain(far, w, S, W, lo - .6); return true;
     },
   };
 }

@@ -152,7 +152,7 @@ class Game {
   }
   draw() {
     const { r, cam, ride, film } = this, at = new THREE.Vector3(ride.x, ride.y, ride.z); U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / film.h; r.info.reset(); if (!this.debug || this.debug.track) this.tracks.render(r, ride); const f = this.debug?.at ? new THREE.Vector3(...this.debug.at) : at; this.people.begin(cam, f, this.q); this.people.draw(this.me, ride.x, ride.y, ride.z, 0, null, 0, this.paint.hand.visible); // through the goggles with the marker out only their shadow shows
-    this.crowd.draw(cam, ride, this.q); this.people.end(); this.shadow.aim(f.clone().add(new THREE.Vector3(Math.sin(this.c.yaw) * 9, 0, Math.cos(this.c.yaw) * 9))); this.forest.update(f, cam, this.shadow.cam, this.q); this.terrain.update(cam); this.sky.update(cam);
+    this.crowd.draw(cam, ride, this.q); this.people.end(); this.shadow.aim(f.clone().add(new THREE.Vector3(Math.sin(this.c.yaw) * 9, 0, Math.cos(this.c.yaw) * 9))); this.forest.update(f, cam, this.shadow.cam, this.q); this.terrain.update(cam); this.props.lod(cam.position); this.sky.update(cam);
     r.setRenderTarget(this.shadow.rt); r.setClearColor(0, 1); r.clear(); r.render(this.cast, this.shadow.cam); U.uFocus.value.copy(f); r.setRenderTarget(film.hdr); r.clear(); r.render(this.scene, cam); this.lens(); film.finish(cam, reduce ? 0 : .6 * smooth(14, 36, ride.spd) * (ride.state === 'ride' ? 1 : 0), this.t, 1, (this.flare ?? 0) * U.uL.value[14].x * (1 - .85 * this.day.night), this.day.ev);
   }
   // is anything between the lens and the sun? checked against the ground and trunks, eased so it never blinks

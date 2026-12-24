@@ -31,7 +31,7 @@ export const M = {
   packed: true, rocky: true, soft: true, w: 6600, h: 6090, cell: 3, low: 2850, step: .03, reach: 48,
   far: { x0: -36700, z0: -36900, size: 80000, n: 1600, step: 1 }, // the Tenmile Range, the Gore Range and the Continental Divide
   mid: { x0: -6940, z0: -7140, r: 10, n: 2048, step: .3 }, // finer heights, woods and rock for the 20 km round the resort
-  sunGrid: 1.65, belt: 480, line: LINE, mist: 2850, air: .6, ev: .90, sun: [.955, 1, 1.13], jagged: 6, inner: 1400, chairs: 1700,
+  sunGrid: 1.65, belt: 480, block: 800, line: LINE, mist: 2850, air: .6, ev: .90, sun: [.955, 1, 1.13], jagged: 6, inner: 1400, chairs: 1700,
   // spruce and fir high up, lodgepole pine below, aspen by the houses and on dry slopes
   woods: [{ row: 0, from: 0, h: 18, leaf: 0 }, { row: 1, from: 4, h: 18, leaf: 0 }, { row: 2, from: 8, h: 14, leaf: 1 }],
   cards: { half: '(row>1.5?.240:.170)', w: 2624, h: 3072, leaf: 'step(.75,aS.x)' }, standCards: { leaf: 'step(.75,aS.x)', gain: 'mix(1.25,1.6,step(.75,aS.x))' }, bark: 'vU.y<.5&&vU.x<.5', cone: '.085*T.w+.35', pine: true,
@@ -55,5 +55,5 @@ export const M = {
   // x, z and how many stand there: Peak 8, Peak 7, the Vista Haus, TenMile Station, the foot of Peak 9 and Pioneer Crossing
   friends: [[4359, 2524, 2], [4320, 2495, 3], [4328, 2494, 3], [4320, 2487, 4], [4312, 2488, 2], [4310, 2460, 3], [4308, 2469, 2], [4345, 2509, 4], [4332, 2502, 2], [4365, 2518, 4], [4329, 2486, 2], [4345, 2499, 3], [4282, 2421, 2], [4268, 2381, 3], [4330, 2381, 3], [4324, 2376, 2], [4304, 2430, 2], [4290, 1932, 3], [4298, 1930, 4], [4287, 1983, 2], [4303, 1924, 4], [4285, 1949, 2], [4280, 1935, 4], [4294, 1994, 2], [2814, 3486, 2], [2855, 3462, 4], [2865, 3493, 3], [2846, 3452, 2], [2818, 3494, 2], [2851, 3456, 2], [4953, 4397, 2], [4968, 4403, 2], [4968, 4411, 3], [4943, 4421, 3], [4933, 4420, 3], [5743, 3241, 2], [5750, 3247, 2], [5761, 3190, 2], [5774, 3179, 3], [5797, 3214, 2], [5776, 3232, 2], [5789, 3167, 4], [5805, 3169, 3], [5774, 3246, 3], [2034, 2213, 3], [4949, 4424, 3], [4952, 4434, 2]],
   tints: { other: '#5a4a3f', 'Colorado SuperChair': '#5c2a2a', 'Rocky Mountain SuperChair': '#3d302a', 'Independence SuperChair': '#6d5a45', 'FIVE SuperChair': '#3c4650', 'BreckConnect Gondola': '#6f675c', top: '#a79c8b', tops: { '#5c2a2a': '#c9c5bb', '#3d302a': '#5b4d44' }, pad: '#1f4f8a', pads: {}, cabin: '#33383d' }, stops: [[5268, 1526], [4302, 2009]], fast: /SuperChair|Superchair|SuperConnect|Rip's|Gondola/,
-  lit: t => RUNS.test(t.n), guns: (x, z, t) => RUNS.test(t.n) && x > 2000, walls: (x, z, w) => { const t = w.lane[(z / 3 | 0) * 2200 + (x / 3 | 0)]; return t < 60; },
+  lit: t => RUNS.test(t.n), flood: { gap: 44, out: 24, k: 1.55 }, guns: (x, z, t) => RUNS.test(t.n) && x > 2000, walls: (x, z, w) => { const t = w.lane[(z / 3 | 0) * 2200 + (x / 3 | 0)]; return t < 60; },
 };

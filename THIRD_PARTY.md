@@ -31,11 +31,12 @@ MIT License, see vendor/three-LICENSE.
 
 ## Data
 - Elevation and lidar: U.S. Geological Survey 3D Elevation Program, NY_FEMAR2_Central_2018_D19 (public domain).
-- Elevation outside the ski area: 3DEP 1/3 arc-second, tile n43w075 (public domain). Beyond 10 km: Terrain Tiles on AWS (SRTM and other sources, see https://registry.opendata.aws/terrain-tiles/).
+- The same for Breckenridge: CO_Central_Western_2016 (public domain).
+- Elevation outside the ski area: 3DEP 1/3 arc-second, tile n43w075 for the Catskills, n40w106 and n40w107 for the Rockies (public domain). Beyond 10 km from Hunter Mountain: Terrain Tiles on AWS (SRTM and other sources, see https://registry.opendata.aws/terrain-tiles/).
 - Trails, lifts and buildings: OpenStreetMap contributors through Overture Maps, ODbL (https://www.openstreetmap.org/copyright).
-- Tree cover of the Catskills in winter: contains modified Copernicus Sentinel data 2026.
+- Tree cover of the Catskills in winter: contains modified Copernicus Sentinel data 2026. Woods, rock and snow of the Rockies: contains modified Copernicus Sentinel data 2023.
 
-This game is not affiliated with or endorsed by Hunter Mountain or Vail Resorts.
+This game is not affiliated with or endorsed by Hunter Mountain, Breckenridge Ski Resort or Vail Resorts.
 
 ## Barlow Semi Condensed
 
