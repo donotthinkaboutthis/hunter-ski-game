@@ -39,10 +39,10 @@ export function frame(m, o, y, z) { Y.copy(y).normalize(); Z.copy(z).addScaledVe
 function ik(a, c, l1, l2, pole, out) { const d = V().subVectors(c, a), M = (l1 + l2) * .997; let L = d.length(); if (L > M) { c.copy(a).addScaledVector(d, M / L); d.subVectors(c, a); L = M; } L = Math.max(L, Math.abs(l1 - l2) + .03); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(); return out.copy(a).addScaledVector(d, x).addScaledVector(p, h); }
 
 export class Figure {
-  constructor(kind = 'ski', goofy = false) { this.B = Array.from({ length: BONES }, () => new THREE.Matrix4()); this.hand = [V(), V()]; this.foot = [V(), V()]; this.head = V(); this.gun = 0; this.drama = 0; this.aim = V(0, 0, 1); this.t = Math.random() * 100; this.wear(kind, goofy); }
+  constructor(kind = 'ski', goofy = false) { this.B = Array.from({ length: BONES }, () => new THREE.Matrix4()); this.hand = [V(), V()]; this.foot = [V(), V()]; this.head = V(); this.gun = 0; this.drama = 0; this.aim = V(0, 0, 1); this.toe = -1; this.t = Math.random() * 100; this.wear(kind, goofy); }
   wear(kind, goofy) { this.kind = kind; this.goofy = goofy; this.ready = false; for (let i = 16; i < 20; i++) this.B[i].makeScale(0, 0, 0); }
   // r is a Ride or anything that looks like one; dt eases the arms
-  pose(r, w, dt) { this.t += dt; this.kind === 'board' ? this.boarder(r, w, dt) : this.skier(r, w, dt); }
+  pose(r, w, dt) { this.t += dt; if (!Number.isFinite(this.aim.x + this.aim.y + this.aim.z)) this.aim.set(Math.sin(r.dir), 0, Math.cos(r.dir)); if (!Number.isFinite(this.hand[0].length() + this.hand[1].length())) this.ready = false; this.kind === 'board' ? this.boarder(r, w, dt) : this.skier(r, w, dt); }
   bone(n, a, b, f) { frame(this.B[S.idx[n]], a, V().subVectors(b, a), f).multiply(S.rest[this.kind][S.idx[n]]); }
   // hips, chest and head from their axes, then the four limbs
   body(q) {

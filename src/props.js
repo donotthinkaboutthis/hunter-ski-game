@@ -42,7 +42,7 @@ export class Props {
     this.w = world; this.group = new THREE.Group(); this.shadow = new THREE.Group(); this.cast = new THREE.Scene(); this.cast.add(this.shadow); this.mat = material({ vert: VS, frag: FR, side: THREE.DoubleSide, alphaToCoverage: true }); this.imat = material({ vert: VI, frag: FR, side: THREE.DoubleSide }); this.smat = material({ vert: VS, frag: 'in vec3 vP; void main(){ outC=vec4(1.); }', colorWrite: false, side: THREE.DoubleSide });
     this.cells = new Map(); this.homes = new Map(); this.boxes = new Map(); this.buildings(); this.lifts(); this.guns(); this.park(); this.signs(); for (const b of this.cells.values()) this.mesh(b.geo());
     // blocks of town houses in full from close by, as plain boxes from afar
-    this.blocks = [...this.homes].map(([k, b]) => { const near = this.mesh(b.geo()), far = this.mesh(this.boxes.get(k).geo(), false); far.visible = false; return { near, far, s: near.geometry.boundingSphere ?? (near.geometry.computeBoundingSphere(), near.geometry.boundingSphere) }; });
+    this.blocks = [...this.homes].map(([k, b]) => { const near = this.mesh(b.geo()), far = this.mesh(this.boxes.get(k).geo(), false); far.visible = false; return { near, far, s: near.geometry.boundingSphere }; }); this.cells = this.homes = this.boxes = null;
   }
   lod(eye) { for (const q of this.blocks) { const d = eye.distanceTo(q.s.center) - q.s.radius, on = d < (q.near.visible ? 260 : 235); q.near.visible = on; q.far.visible = !on; } }
   at(x, z, m = this.cells) { const q = m === this.cells ? M.block ?? 400 : 400, k = (x / q | 0) + (z / q | 0) * 32; let b = m.get(k); if (!b) m.set(k, b = new Builder()); return b; }

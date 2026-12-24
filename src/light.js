@@ -57,7 +57,7 @@ vec3 skyBase(vec3 d){ float y=max(d.y,0.), mu=max(dot(d,uSun),0.); vec3 c=mix(SK
 
 export function material(o) {
   const { vert, frag, uniforms = {}, ...rest } = o;
-  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: COMMON_V + vert, fragmentShader: COMMON + 'layout(location=0) out vec4 outC;\n' + frag, ...rest });
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, forceSinglePass: true, uniforms: { ...U, ...uniforms }, vertexShader: COMMON_V + vert, fragmentShader: COMMON + 'layout(location=0) out vec4 outC;\n' + frag, ...rest });
 }
 const COMMON_V = /* glsl */`precision highp sampler2D;
 uniform float uTime; uniform vec3 uFocus, uSun; uniform mat4 uShadowM;

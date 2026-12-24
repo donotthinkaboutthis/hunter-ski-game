@@ -7,11 +7,25 @@ export const MAT = { plain: 0, house: 1, snow: 2, metal: 3, stone: 4, glass: 5, 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], unit = n => { const l = Math.hypot(...n) || 1; return n.map(q => q / l); };
 const UV0 = [[0, 0], [0, 0], [0, 0], [0, 0]], W0 = [FREE, 0, 0, 0];
 
+const half = THREE.DataUtils.toHalfFloat, NONE = W0.map(half);
+
+// The corners go straight into memory the way the graphics card reads them: a mountain with a town on it has millions, and as plain lists they
+// would take several times the room and keep the browser busy tidying up
 export class Builder {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.w = []; }
+  constructor(n = 192) { this.n = 0; this.P = new Float32Array(n * 3); this.N = new Int8Array(n * 4); this.C = new Uint16Array(n * 4); this.U = new Float32Array(n * 2); this.W = new Uint16Array(n * 4); this.ink = [0, 0, 0, 0]; }
+  grow() { for (const k of 'PNCUW') { const a = new this[k].constructor(this[k].length * 2); a.set(this[k]); this[k] = a; } }
+  dye(c, k) { const i = this.ink; i[0] = half(c[0]); i[1] = half(c[1]); i[2] = half(c[2]); i[3] = half(k); }
+  corner(p, x, y, z, uv, w) {
+    const i = this.n++; if (i * 2 >= this.U.length) this.grow(); const { P, N, C, U, W, ink } = this, a = i * 3, b = i * 4, c = i * 2; P[a] = p[0]; P[a + 1] = p[1]; P[a + 2] = p[2]; N[b] = Math.round(x * 127); N[b + 1] = Math.round(y * 127); N[b + 2] = Math.round(z * 127);
+    C[b] = ink[0]; C[b + 1] = ink[1]; C[b + 2] = ink[2]; C[b + 3] = ink[3]; U[c] = uv[0]; U[c + 1] = uv[1]; if (w) for (let j = 0; j < 4; j++) W[b + j] = half(w[j]); else for (let j = 0; j < 4; j++) W[b + j] = NONE[j];
+  }
   // w holds four numbers for each corner: for glass its width, height and panes, for everything else the distance below an eave
-  tri(a, b, c, col, uv = UV0, k = 0, w = null, nn = null) { const n = nn ? null : unit(cross(sub(b, a), sub(c, a))); [a, b, c].forEach((q, i) => { this.p.push(...q); this.n.push(...(nn ? nn[i] : n)); this.c.push(...col, k); this.u.push(...uv[i]); this.w.push(...(w ? w[i] : W0)); }); }
-  quad(a, b, c, d, col, uv = UV0, k = 0, w = null, nn = null) { this.tri(a, b, c, col, [uv[0], uv[1], uv[2]], k, w && [w[0], w[1], w[2]], nn && [nn[0], nn[1], nn[2]]); this.tri(a, c, d, col, [uv[0], uv[2], uv[3]], k, w && [w[0], w[2], w[3]], nn && [nn[0], nn[2], nn[3]]); }
+  tri(a, b, c, col, uv = UV0, k = 0, w = null, nn = null) { this.dye(col, k); this.face(a, b, c, uv[0], uv[1], uv[2], w && w[0], w && w[1], w && w[2], nn && nn[0], nn && nn[1], nn && nn[2]); }
+  quad(a, b, c, d, col, uv = UV0, k = 0, w = null, nn = null) { this.dye(col, k); this.face(a, b, c, uv[0], uv[1], uv[2], w && w[0], w && w[1], w && w[2], nn && nn[0], nn && nn[1], nn && nn[2]); this.face(a, c, d, uv[0], uv[2], uv[3], w && w[0], w && w[2], w && w[3], nn && nn[0], nn && nn[2], nn && nn[3]); }
+  face(a, b, c, ua, ub, uc, wa, wb, wc, na, nb, nc) {
+    if (na) { this.corner(a, na[0], na[1], na[2], ua, wa); this.corner(b, nb[0], nb[1], nb[2], ub, wb); this.corner(c, nc[0], nc[1], nc[2], uc, wc); return; }
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.sqrt(x * x + y * y + z * z) || 1; x /= l; y /= l; z /= l; this.corner(a, x, y, z, ua, wa); this.corner(b, x, y, z, ub, wb); this.corner(c, x, y, z, uc, wc);
+  }
   box(m, x, y, z, hx, hy, hz, col, k = 0) { const P = (a, b, c) => { const v = new THREE.Vector3(x + a * hx, y + b * hy, z + c * hz).applyMatrix4(m); return [v.x, v.y, v.z]; }; for (const [a, b, c, d] of [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]]) this.quad(P(...a), P(...b), P(...c), P(...d), col, undefined, k); }
   tube(m, a, b, r1, r2, col, seg = 8, k = 0) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A).normalize(), x = new THREE.Vector3(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0).cross(d).normalize(), y = d.clone().cross(x), P = (o, r, t) => { const v = o.clone().addScaledVector(x, Math.cos(t) * r).addScaledVector(y, Math.sin(t) * r).applyMatrix4(m); return [v.x, v.y, v.z]; }; for (let i = 0; i < seg; i++) { const s = i / seg * 6.2832, t = (i + 1) / seg * 6.2832; this.quad(P(A, r1, s), P(A, r1, t), P(B, r2, t), P(B, r2, s), col, undefined, k); } }
   // a smooth solid of revolution round the z axis, moved into place by m: the outline is a list of [z, radius]
@@ -21,7 +35,8 @@ export class Builder {
   }
   // an egg of any proportions
   egg(m, x, y, z, a, b, c, col, k = 0, seg = 14) { const q = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeScale(a, b, c)).premultiply(m), n = 9; this.lathe(q, Array.from({ length: n + 1 }, (_, i) => { const t = i / n * Math.PI; return [-Math.cos(t), Math.max(.001, Math.sin(t))]; }), col, seg, k); }
-  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aW', new THREE.Float32BufferAttribute(this.w, 4)); g.computeBoundingSphere(); return g; }
+  // done: hands the corners over and lets go of them
+  geo() { const g = new THREE.BufferGeometry(), n = this.n, H = (a, k) => new THREE.Float16BufferAttribute(a.subarray(0, n * k), k); g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('aN', new THREE.BufferAttribute(this.N.slice(0, n * 4), 4, true)); g.setAttribute('aC', H(this.C, 4)); g.setAttribute('uv', new THREE.BufferAttribute(this.U.slice(0, n * 2), 2)); g.setAttribute('aW', H(this.W, 4)); this.P = this.N = this.C = this.U = this.W = null; g.computeBoundingSphere(); return g; }
 }
 
 // A plan with its own axes: s runs along the building, t to the right of it (seen from above), y is height above the sea.

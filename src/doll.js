@@ -60,7 +60,7 @@ export class Doll {
   }
   puff(x, y, z, vx, vz) { for (let k = 0; k < 7; k++) this.spray?.put(x, y, z, vx * .5 + (Math.random() - .5) * 3, .8 + Math.random() * 2.2, vz * .5 + (Math.random() - .5) * 3, .09 + Math.random() * .10, .5 + Math.random() * .6); }
   step(dt) {
-    this.t += dt;
+    if (this.phase === 'done') return; this.t += dt;
     if (this.phase === 'act') { // staggers on a little, turning, hand on heart
       const k = Math.exp(-dt * 1.1); this.vel.multiplyScalar(k); this.at.addScaledVector(this.vel, dt); this.at.y = this.w.height(this.at.x, this.at.z); this.pose({ spd: 0, drama: this.t }); if (this.t > 2.5) { this.phase = 'fall'; this.t = 0; this.fig.drama = 0; this.drop(); } return;
     }

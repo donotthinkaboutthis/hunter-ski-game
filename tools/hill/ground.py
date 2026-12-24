@@ -37,6 +37,12 @@ def pool(a, r0, r1, how):
     raise ValueError(k)
 
 
+def plain(n):
+    """a trail's name as its sign would have it: without the mapper's remarks, such as (CLOSED FOR 2027), and with Upper and Lower in front. None for what is no name"""
+    if not n or n in Q.get('nameless', ()) or re.search(r'chairlift (line|run|access)|gondolar? (upload|download|upper line)|^lot \d|^[\d.]+$', n, re.I) and Q.get('signs') != 'europe': return None
+    n = re.sub(r'^Search Ski Areas, Lifts, and Runs ', '', re.sub(r'\s*\((closed|aka|high side|left|right|ap|down, over|helter|currently|sometimes|stillgelegt|itineraire)\b[^)]*\)', '', n, flags=re.I)); return re.sub(r'^(.*\w.*?) - (Upper|Middle|Lower)\b(.*)$', r'\2 \1\3', n).strip() or None
+
+
 def inside(q, edge=14.):
     """the parts of a line that lie in the box"""
     from shapely.geometry import LineString, box
@@ -53,7 +59,7 @@ def trails(D):
     o = []; hh = lambda p: float(D[min(NH - 1, max(0, int(p[1] / R))), min(NW - 1, max(0, int(p[0] / R)))]); euro = Q.get('signs') == 'europe'; skip = Q.get('skip', set())
     for _, k, g, n, t, p in raw:
         if k != 'piste' or g != 'LineString' or t.get('piste:type') not in ('downhill', 'snow_park') or n in skip: continue
-        d = t.get('piste:difficulty'); d = GRADE.get(d, d); gr = t.get('piste:grooming'); n = Q.get('rename', {}).get(n, n); n = n or (t.get('piste:ref') or t.get('ref') if euro else None)
+        d = t.get('piste:difficulty'); d = GRADE.get(d, d); gr = t.get('piste:grooming'); n = n or (t.get('piste:ref') or t.get('ref') if euro else None); n = plain(Q.get('rename', {}).get(n, n))
         for q in inside(at(p)):
             if hh(q[0]) < hh(q[-1]): q = q[::-1]
             L = sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(q, q[1:])); fall = (hh(q[0]) - hh(q[-1])) / max(L, 1); groom = n in Q.get('groomed', ()) or gr not in WILD and n not in Q.get('bumps', ()) and t.get('piste:difficulty') not in ('freeride', 'extreme') and (d in ('easy', 'intermediate') or gr == 'classic' or euro and d == 'advanced')
@@ -78,7 +84,7 @@ def buildings():
 def lifts():
     for _, k, g, n, t, p in raw:
         if k == 'aerial' and g == 'LineString' and t.get('aerialway') not in ('goods', 'zip_line') and 'stillgelegt' not in (n or ''):
-            for q in inside(at(p), 20.): yield Q.get('rename', {}).get(n, n), t, q
+            for q in inside(at(p), 20.): yield plain(Q.get('rename', {}).get(n, n)), t, q
 
 
 def veg1():

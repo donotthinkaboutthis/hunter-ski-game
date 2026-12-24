@@ -1,4 +1,4 @@
-// The ride: fixed 120 Hz ski simulation on the open mountain. Speed, grip, pop and landing rules started from
+// The ride: a ski simulation in steps of about 1/120 s on the open mountain. Speed, grip, pop and landing rules started from
 // Sim.h in Downhill by Ethan (MIT, see THIRD_PARTY.md) and were rebuilt for skis or a snowboard and no fixed course.
 import { clamp, lerp, smooth, W, H } from './world.js';
 
@@ -22,8 +22,8 @@ export class Ride {
   say(type, a, b, tone = 0) { this.events.push({ type, a, b, tone }); }
   go() { if (this.state === 'ready') { this.state = 'ride'; this.spd = 2.5; } }
   normal() { const g = this.w.grad(this.x, this.z, .45, this.g), l = 1 / Math.hypot(g.x, 1, g.z); this.tn = [-g.x * l, l, -g.z * l]; }
-  step(inp) {
-    const dt = DT; if (this.state === 'ready') { this.normal(); this.settle(inp, dt); return; }
+  step(inp, dt = DT) {
+    if (this.state === 'ready') { this.normal(); this.settle(inp, dt); return; }
     if (this.state === 'ride') this.clock += dt; if (this.limp) return; this.kickT += dt;
     const live = this.state === 'ride' && this.tumble <= 0, i = live ? inp : { steer: 0, tuck: 0, brake: this.state === 'done' ? 1 : 0, jump: false, flip: 0, style: false }, butter = this.pressing || this.rail;
     this.steer += (i.steer - this.steer) * (1 - Math.exp(-dt * (Math.abs(i.steer) > Math.abs(this.steer) ? 7.5 : 10))); this.tuck += ((i.tuck && !i.brake ? 1 : 0) - this.tuck) * (1 - Math.exp(-dt * 6)); this.brake += ((butter ? 0 : i.brake) - this.brake) * (1 - Math.exp(-dt * 7));

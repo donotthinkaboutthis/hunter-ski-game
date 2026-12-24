@@ -144,7 +144,7 @@ export class Tracks {
   // a..b in metres; w half width; depth 0..1; scrape 0..1
   add(ax, az, bx, bz, w, depth, scrape) { if (this.q.length < 90) this.q.push([ax, az, bx, bz, w, depth, scrape]); }
   render(r, p) {
-    const S = 2 * this.R, px = S / this.N, cx = Math.round(p.x / 2) * 2, cz = Math.round(p.z / 2) * 2, old = r.getRenderTarget(), ac = r.autoClear; let dirty = false;
+    const S = 2 * this.R, px = S / this.N, cx = Math.round(p.x / 2) * 2, cz = Math.round(p.z / 2) * 2, old = r.getRenderTarget(), ac = r.autoClear; let dirty = false; this.rt.texture.generateMipmaps = (this.turn = (this.turn ?? -1) + 1) % 3 === 0; // the copies for further off need not be new in every picture
     r.setRenderTarget(this.rt); r.autoClear = false; r.setClearColor(0, 0);
     const wipe = (x0, x1, z0, z1) => { // clear a world rectangle, wrapped
       const N = this.N, f = (a, b) => { let i = Math.round(a / px), j = Math.round(b / px), o = []; while (i < j) { const m = ((i % N) + N) % N, n = Math.min(j - i, N - m); o.push([m, n]); i += n; } return o; };

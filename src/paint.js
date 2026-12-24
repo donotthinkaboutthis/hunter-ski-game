@@ -57,7 +57,7 @@ export class Paint {
   }
   // turn the marker so that the ball meets the rider, or whatever lies behind the middle of the ring
   point(t, o, d, r) {
-    this.lock = t; let P = t?.q; if (!P) { let s = 3; for (; s < REACH; s += 1.5 + s * .02) if (o.y + d.y * s < this.w.height(o.x + d.x * s, o.z + d.z * s)) break; P = o.clone().addScaledVector(d, s); } this.lead(this.muzzle(r), t, P, r, this.aim); return t;
+    this.lock = t; let P = t?.q; if (!P) { let s = 3; for (; s < REACH; s += 1.5 + s * .02) if (o.y + d.y * s < this.w.height(o.x + d.x * s, o.z + d.z * s)) break; P = o.clone().addScaledVector(d, s); } this.lead(this.muzzle(r), t, P, r, this.aim); if (!Number.isFinite(this.aim.x + this.aim.y + this.aim.z)) this.aim.copy(d); return t;
   }
   // which way a ball has to leave to get to P, or to where the rider will be by then: thrown along with the player's own speed, slowed by the air and
   // pulled down. Returns how long it flies

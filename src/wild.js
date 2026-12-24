@@ -16,7 +16,9 @@ const KIND = {
   sasquatch: { life: 9, long: .30, wide: .45, top: 2.4, mid: 1.55, amble: 1.7, run: 9.5, turn: 3.4, see: 0, scale: 1, strands: 115, eyes: .9, nose: [.017, 2.172, .262, .010], tint: [2.1, 2.0, 1.9], pts: 1500, win: 'You fought off Sasquatch' } };
 
 export class Wild {
-  constructor(game) { Object.assign(this, { g: game, list: [], pool: {}, group: new THREE.Group(), shadow: new THREE.Group(), ready: false, said: [], known: new Set(), wins: 0, quills: [], stuck: [], obs: [], last: null }); this.needles(); this.reset(); loadBeasts().then(() => { this.ready = true; }).catch(() => 0); }
+  constructor(game) { Object.assign(this, { g: game, list: [], pool: {}, group: new THREE.Group(), shadow: new THREE.Group(), ready: false, said: [], known: new Set(), wins: 0, quills: [], stuck: [], obs: [], last: null }); this.needles(); this.reset(); }
+  // all four are made while the mountain loads, so that none has to be when it steps out of the trees
+  async load() { try { await loadBeasts(); for (const k in KIND) this.body(k).hide(); this.ready = true; } catch { } }
   reset() { for (const b of this.list) b.hide(); this.list.length = 0; this.quills.length = this.stuck.length = 0; this.next = 16 + 22 * R(); this.wood = this.calm = this.wins = this.pricks = 0; this.foe = null; }
   // quills in the air and quills stuck in jackets, snow and trunks, all in one mesh
   needles() {
