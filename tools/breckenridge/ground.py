@@ -6,6 +6,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); from roofs import wings
 
 W0, TMP, OUT, STEP = sys.argv[1:5]; W, H, C = 6600, 6090, 3; X0, Z0 = 403900, 4373100; NX, NZ = W // C, H // C
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -26,7 +27,8 @@ def trails(D):
     """named or not, every downhill line, with its top first"""
     o = []
     for _, k, g, n, t, p in raw:
-        if k != 'piste' or g != 'LineString' or t.get('piste:type') != 'downhill': continue
+        if k != 'piste' or g != 'LineString' or t.get('piste:type') not in ('downhill', 'snow_park'): continue
+        if t['piste:type'] == 'snow_park': n, t = 'El Dorado Terrain Park', {'piste:difficulty': 'easy'}  # the one park that is mapped on its own
         q = at(p); hh = [float(D[min(H - 1, max(0, int(z))), min(W - 1, max(0, int(x)))]) for x, z in (q[0], q[-1])]
         if hh[0] < hh[1]: q = q[::-1]
         d = {'novice': 'easy', 'extreme': 'expert'}.get(t.get('piste:difficulty'), t.get('piste:difficulty')); g = t.get('piste:grooming'); o.append(dict(n=n, d=d, p=q, groom=g not in WILD and (d in ('easy', 'intermediate') or g == 'classic' or n in GROOMED), bumps=n in BUMPS))
@@ -112,6 +114,24 @@ def chained(T):
     return T
 
 
+def centred(T, posts):
+    """mapped lines cut corners through the woods. Each one slides to the middle of its own open snow, at most 24 m, and stays a smooth line"""
+    s = 2; im = Image.new('L', (W // s, H // s)); d = ImageDraw.Draw(im); [d.ellipse([x / s - 1, z / s - 1, x / s + 1, z / s + 1], fill=1) for x, z in posts]
+    full = ((load('veg') > 2) | load('built')).reshape(H // s, s, W // s, s).any((1, 3)) | (np.asarray(im) > 0); far = (nd.distance_transform_edt(~full) - nd.distance_transform_edt(full)).astype(np.float32) * s; soft = nd.gaussian_filter(far, 1.2); gz, gx = np.gradient(soft, s); at2 = lambda a, p: nd.map_coordinates(a, [p[:, 1] / s - .5, p[:, 0] / s - .5], order=1, mode='nearest')
+    was, now = [], []
+    for t in T:
+        p = np.array(t['p'], float); L = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; n = max(2, int(L[-1] / 9) + 1); u = np.linspace(0, L[-1], n); o = np.stack([np.interp(u, L, p[:, k]) for k in (0, 1)], 1); q = o.copy(); held = at2(far, o) > 5; held[1:-1] = False
+        for _ in range(160):
+            c = at2(soft, q); g = np.stack([at2(gx, q), at2(gz, q)], 1); v = q + g * np.clip((17 - c) / 17, 0, 1.4)[:, None] * 1.1; m = v.copy(); m[1:-1] = v[1:-1] * .5 + (v[:-2] + v[2:]) * .25; e = m - o; r = np.hypot(*e.T); m = o + e * np.minimum(1, 24 / np.maximum(r, 1e-6))[:, None]; q = np.where(held[:, None], o, m)
+        was.append(at2(far, o)); now.append(at2(far, q)); keep = [0, n - 1]; todo = [(0, n - 1)]
+        while todo:  # as few points as keep the line within 0.8 m
+            a, b = todo.pop(); f = q[b] - q[a]; l = max(np.hypot(*f), 1e-6)
+            if b - a > 1: h = np.abs((q[a + 1:b] - q[a]) @ np.array([-f[1], f[0]])) / l; k = int(h.argmax())
+            if b - a > 1 and h[k] > .8: keep.append(a + 1 + k); todo += [(a, a + 1 + k), (a + 1 + k, b)]
+        t['p'] = [tuple(q[i]) for i in sorted(keep)]
+    was, now = np.concatenate(was), np.concatenate(now); print('share of the trail lines closer than 4 m to a tree or a wall:', round(float((was < 4).mean()), 3), 'before,', round(float((now < 4).mean()), 3), 'after'); return T
+
+
 def coded(q):
     """what a cell adds to the plane through its three neighbours, as two pictures of one byte each: a third of the size of plain heights"""
     a = np.zeros((q.shape[0] + 1, q.shape[1] + 1), np.int64); a[1:, 1:] = q; r = a[1:, 1:] - a[1:, :-1] - a[:-1, 1:] + a[:-1, :-1]; r = np.where(r >= 0, 2 * r, -2 * r - 1) & 65535; return np.concatenate([r >> 8, r & 255]).astype('uint8')
@@ -138,22 +158,33 @@ def files():
     png(np.concatenate([pad(n >> 8), pad(n & 255), pad(dz), pad(x), pad(hk)]), 'trees')
     D = dem(); hh = lambda p: float(D[min(H - 1, max(0, int(p[1]))), min(W - 1, max(0, int(p[0])))]); r1 = lambda q: [[round(float(a), 1), round(float(b), 1)] for a, b in q]; inside = lambda q: all(0 < a < W and 0 < b < H for a, b in q)
     J = dict(trees=len(a), trails=[], bowls=[], lifts=[], towers=[], buildings=[])
-    for q in chained(trails(D)):
+    posts = [at([p[0] if isinstance(p[0], (list, tuple)) else p])[0] for _, k, g, n, t, p in raw if k == 'aerial' and g == 'Point' and t.get('aerialway') == 'pylon']
+    for q in centred(chained(trails(D)), [p for p in posts if inside([p])]):
         if q['n'] or q['d'] and len(q['p']) > 2: J['trails'].append(dict(n=q['n'] or '', d={'expert': 'expert', 'advanced': 'advanced'}.get(q['d'], q['d']), g=int(q['groom']), p=r1(q['p']), **(dict(more=1) if q['more'] else {})))
     for _, k, g, n, t, p in raw:
         if k == 'piste' and g == 'Polygon' and t.get('piste:type') == 'downhill': J['bowls'].append(dict(n=n, d='expert' if t.get('piste:difficulty') == 'extreme' else t.get('piste:difficulty'), p=r1(at(p[0] if isinstance(p[0][0], (list, tuple)) else p))))
-    posts = [at([p[0] if isinstance(p[0], (list, tuple)) else p])[0] for _, k, g, n, t, p in raw if k == 'aerial' and g == 'Point' and t.get('aerialway') == 'pylon']
     for n, t, q in lifts():
         if hh(q[0]) > hh(q[-1]): q = q[::-1]
         J['lifts'].append(dict(n=n, k=t['aerialway'], s=int(t.get('aerialway:occupancy', 0) or 0), p=r1(q)))
     J['towers'] = r1([p for p in posts if inside([p])]); chm = crowns(); im = Image.new('L', (W * 2, H * 2))
+    S = 4; im = Image.new('L', (W // S, H // S)); d = ImageDraw.Draw(im); [d.line([(x / S, z / S) for x, z in q], fill=1) for q in [t['p'] for t in J['trails']] + [t['p'] for t in J['lifts']]]; away = nd.distance_transform_edt(np.asarray(im) == 0) * S; done = [0, 0]
+    def tops(x, z): return np.asarray(chm[np.clip((z * 2).astype(int), 0, H * 2 - 1), np.clip((x * 2).astype(int), 0, W * 2 - 1)], np.float32) + D[np.clip(z.astype(int), 0, H - 1), np.clip(x.astype(int), 0, W - 1)]
     for n, h, lv, q in buildings():
         b = [int(min(p[0] for p in q) * 2), int(min(p[1] for p in q) * 2), int(max(p[0] for p in q) * 2) + 2, int(max(p[1] for p in q) * 2) + 2]; m = Image.new('L', (b[2] - b[0], b[3] - b[1])); ImageDraw.Draw(m).polygon([(x * 2 - b[0], z * 2 - b[1]) for x, z in q], fill=1); v = np.asarray(chm[b[1]:b[3], b[0]:b[2]], np.float32)[np.asarray(m)[:chm.shape[0] - b[1], :chm.shape[1] - b[0]] > 0]
         if len(v) < 40: continue
         top, eave = np.percentile(v, 92), np.percentile(v, 22); new = np.median(v) < 2.2; q = q[:-1] if q[0] == q[-1] else q
         if new: top = float(h or 0) or (3.1 * lv + 1.5 if lv else 7.5); eave = top * .62
-        J['buildings'].append(dict(n=n, h=round(float(min(top, 40)), 1), e=round(float(np.clip(eave, 2.2, 34)), 1), y=round(min(hh(p) for p in q), 1), p=r1(q)))
-    json.dump(J, open(OUT + '/mountain.json', 'w'), separators=(',', ':')); print({k: len(v) if isinstance(v, list) else v for k, v in J.items()}); [print(f, os.path.getsize(f'{OUT}/{f}') // 1024, 'KB') for f in sorted(os.listdir(OUT))]
+        y = round(min(hh(p) for p in q), 1); B = dict(n=n, h=round(float(min(top, 40)), 1), e=round(float(np.clip(eave, 2.2, 34)), 1), y=y, p=r1(q)); J['buildings'].append(B); far = min(float(away[min(H // S - 1, int(p[1] / S)), min(W // S - 1, int(p[0] / S))]) for p in q)
+        if far > 280 or len(v) < 240: continue
+        # wings of the houses near the slopes in tenths of a metre: direction in thousandths, from and to along the ridge, from and to across, ridge and both eaves above y, place of the ridge in hundredths
+        B['f'] = round(far); B['w'] = []; done[0] += 1; flat = (lambda x, z: np.full(x.shape, y + top, np.float32)) if new else tops
+        for a, s0, s1, t0, t1, k, r, g, m, L in wings(np.array(q), flat):
+            if new: k = 's' if s1 - s0 > t1 - t0 else 't'; g = .55; m = .5; r = y + top
+            if k == 't': a += np.pi / 2; s0, s1, t0, t1, m = t0, t1, -s1, -s0, 1 - m
+            u = q[0][0] * np.cos(a) + q[0][1] * np.sin(a); w = q[0][1] * np.cos(a) - q[0][0] * np.sin(a); W1 = t1 - t0; g = min(g, 1.25)
+            if r - y < 2.2: continue
+            B['w'].append([round(a * 1000)] + [round(float(f) * 10) for f in (s0 - u, s1 - u, t0 - w, t1 - w, r - y, max(1.8, r - g * m * W1 - y), max(1.8, r - g * (1 - m) * W1 - y))] + [round(m * 100)]); done[1] += 1
+    print('taken apart', done); json.dump(J, open(OUT + '/mountain.json', 'w'), separators=(',', ':')); print({k: len(v) if isinstance(v, list) else v for k, v in J.items()}); [print(f, os.path.getsize(f'{OUT}/{f}') // 1024, 'KB') for f in sorted(os.listdir(OUT))]
 
 
 if __name__ == '__main__': dict(masks=masks, height=height, rock=rock, trees=trees, files=files)[STEP]()

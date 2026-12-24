@@ -62,10 +62,18 @@ def aspenBark():
     scar = np.clip((g(3, 17) - .70) * 9, 0, 1)[..., None]; eye = np.clip((g(7, 9) - .80) * 12, 0, 1)[..., None]; c = c * (1 - .72 * np.maximum(scar, eye)) + np.array([[[38, 34, 30]]]) * .72 * np.maximum(scar, eye); return Image.fromarray(np.uint8(np.clip(c, 0, 255))).convert('RGBA')
 
 
+def dusted(im, share, seed):
+    """a light fall of snow on a spray: soft patches that also close the small gaps between the needles, over the given share of it"""
+    from scipy import ndimage as nd
+    r = np.random.default_rng(seed); a = np.asarray(im).astype(np.float32); h, w = a.shape[:2]; g = lambda s: (lambda v: (v - v.mean()) / v.std())(nd.gaussian_filter(r.normal(size=(h, w)), s)); al = a[..., 3] / 255; n = g(w / 48) + .8 * g(w / 130) + .5 * g(w / 330); on = al > .5
+    t = np.quantile(n[on], 1 - share); m = np.clip((n - t) / 1.7 + .45, 0, 1) * np.clip(nd.gaussian_filter(al, w / 320) * 1.3, 0, 1); c = np.array([206, 216, 231.]) * (.90 + .10 * np.clip(g(w / 120), -1, 1))[..., None]; m3 = m[..., None] * .74
+    A = np.maximum(al, np.clip(m * 1.3 - .5, 0, 1)); mix = np.where(al[..., None] > .02, a[..., :3], c); return Image.fromarray(np.uint8(np.clip(np.concatenate([mix * (1 - m3) + c * m3, A[..., None] * 255], 2), 0, 255)))
+
+
 def atlas():
     A = Image.new('RGBA', (2048, 2048)); big = lambda im: bleed(im.resize((984, 984), Image.LANCZOS))
-    A.paste(big(spray(needleSpray, 5, 'spruce.png', snowy=.40, clump=.66, green=((.018, .042, .027), (.034, .057, .031)))), (20, 20))
-    A.paste(big(spray(needleSpray, 6, 'pine.png', snowy=.30, clump=.60, long=(.030, .050), fine=520, gap=.064, wide=.0021, green=((.040, .066, .022), (.066, .086, .030)))), (1044, 20))
+    A.paste(big(dusted(spray(needleSpray, 5, 'spruce.png', snowy=0, green=((.018, .042, .027), (.034, .057, .031))), .17, 3)), (20, 20))
+    A.paste(big(dusted(spray(needleSpray, 6, 'pine.png', snowy=0, long=(.030, .050), fine=520, gap=.064, wide=.0021, green=((.038, .060, .024), (.060, .079, .031))), .12, 4)), (1044, 20))
     A.paste(bark(0).resize((512, 1024)), (0, 1024)); A.paste(aspenBark().resize((512, 1024)), (512, 1024)); A.paste(big(spray(twigSpray, 8, 'twig.png', snowy=.30)), (1044, 1044)); A.save(TMP + 'atlas.png'); A.save(OUT + 'tree_atlas.webp', quality=88, method=4)
 
 

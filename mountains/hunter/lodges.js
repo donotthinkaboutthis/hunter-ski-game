@@ -1,6 +1,7 @@
 // The base area as it stands. Roof lines and floor heights are measured from the laser scan (metres above the sea),
 // materials and window layouts are modelled by eye from photographs of the real buildings.
 import { Plan, MAT, SNOW, lin } from '../../src/build.js';
+import { table, flag, rack, fence } from '../../src/yard.js';
 
 const { stone: STONE, lap: LAP, panel: PANEL, bare: BARE, block: BLOCK } = MAT, lerp = (a, b, t) => a + (b - a) * t;
 const BROWN = lin('#4a2f20'), CREAM = lin('#d9d0b4'), WOOD = lin('#8a5a37'), FASCIA = lin('#553c2e'), FIELD = lin('#6f5b45'), IRON = lin('#1d3a33'), STEEL = lin('#8d949b');
@@ -70,14 +71,6 @@ function pinnacle(A) { // two floors of condos built on top of the old lodge in 
 }
 
 const I = { isMatrix4: true, elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
-function table(A, s, t, y) { const W = lin('#8b6b4d'); A.box(s - 1, s + 1, t - .36, t + .36, y + .68, y + .75, W, BARE); for (const d of [-.72, .72]) A.box(s - 1, s + 1, t + d - .13, t + d + .13, y + .40, y + .45, W, BARE); for (const d of [-.7, .7]) A.box(s + d - .05, s + d + .05, t - .7, t + .7, y + .3, y + .36, STEEL, BARE); for (const d of [-.7, .7]) for (const e of [-.4, .4]) A.box(s + d - .04, s + d + .04, t + e - .04, t + e + .04, y, y + .68, STEEL, BARE); }
-function flag(A, s, t, y) { const R = lin('#a51c2c'), Wh = [.82, .82, .84], Bl = lin('#1c2c5e'), P = (x, h) => A.P(s + x * .93, t + .22 * Math.sin(x * 3.1) + x * .25, y - h - x * .10); for (let k = 0; k < 13; k++) for (let i = 0; i < 8; i++) { const a = i * .3, b = a + .3, h = k * .098; A.B.quad(P(a, h), P(b, h), P(b, h + .098), P(a, h + .098), i < 3 && k < 7 ? Bl : k % 2 ? Wh : R, undefined, BARE); } }
-// a rack with skis and boards leaning on both sides
-function rack(A, s, t, y, seed) {
-  const W = lin('#6b4d3a'), C = ['#7d2a2c', '#2d4f74', '#c9c9c4', '#23262b', '#1b1d21', '#3a5a48', '#a5552c', '#4a4560', '#2f6d78', '#d8d6cf', '#8d9299', '#c4a54a', '#32363d', '#54585e'].map(lin); let r = seed * 7919 + 13; const R = () => (r = r * 16807 % 2147483647) / 2147483647; R(); for (const d of [-1.9, 1.9]) { A.beam([s + d, t - .5, y - .4], [s + d, t, y + 1.12], .05, W); A.beam([s + d, t + .5, y - .4], [s + d, t, y + 1.12], .05, W); } A.box(s - 2.05, s + 2.05, t - .05, t + .05, y + 1.02, y + 1.14, W, BARE);
-  for (let k = 0; k < 22; k++) { if (R() < .16) continue; const d = k % 2 ? 1 : -1, x = s - 1.75 + (k >> 1) * .35 + R() * .06, board = R() < .3, h = board ? 1.5 : 1.62 + R() * .16, w = board ? .13 : .042, c = C[R() * C.length | 0], top = -.10, bot = .46 + R() * .12, n = board ? 1 : 2; for (let j = 0; j < n; j++) { const o = j * .09, q = (a, b, z) => A.P(x + o + a, t + d * (lerp(bot, top, b) + z), y - .12 + h * b); A.B.quad(q(-w, 0, 0), q(w, 0, 0), q(w, 1, 0), q(-w, 1, 0), c, undefined, BARE); A.B.quad(q(-w, 0, .03), q(w, 0, .03), q(w, 1, .03), q(-w, 1, .03), c, undefined, BARE); if (board) for (const b of [.36, .68]) { const e = q(0, b, .08); A.B.box(I, e[0], e[1], e[2], .1, .09, .1, lin('#202226'), BARE); } } }
-}
-function fence(A, s0, s1, t, y) { const W = lin('#7b5a42'); let k = 0; for (let s = s0; s <= s1; s += 3.1, k++) { if (k === 7 || k === 8) continue; const h = y(s - s0); A.box(s - .08, s + .08, t - .08, t + .08, h - .5, h + 1.02, W, BARE); if (s + 3.1 <= s1 && k !== 6) for (const e of [.36, .8]) A.box(s, s + 3.1, t - .04, t + .04, h + e - .07, h + e + .07, W, BARE); } }
 
 function learningCenter(B) { // grey ribbed metal under one long sloping roof, with an entrance wing of stone, steel and glass
   const A = new Plan(B, [2680, 1154], [2703.5, 1167.5]), GREY = lin('#9aa19a'), EDGE = lin('#6d7570'), BASE = lin('#b8ab93'), WH = lin('#d9dcd6'), P1 = s => 520.35 - .262 * (s - 2.7), P2 = t => 513.3 + .2535 * (t - 49.5), S1 = t => 519.65 - .325 * (t - 66.3), g = .9;

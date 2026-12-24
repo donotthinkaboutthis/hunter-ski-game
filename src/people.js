@@ -4,7 +4,7 @@ import { material } from './light.js';
 import { BONES, rig } from './rider.js';
 import { lerp } from './world.js';
 
-const COL = 72, ROWS = 1024, LODS = [0, 1, 2];
+const COL = 72, ROWS = 1280, LODS = [0, 1, 2];
 const VERT = /* glsl */`in vec4 aN,aI,aW; in vec4 aT; in vec2 aR; uniform highp sampler2D uT; out vec3 vP,vN,vQ; out float vO; flat out vec3 vA,vA2; flat out vec4 vK,vS0,vS1;
 vec4 T(int x){ return texelFetch(uT,ivec2(x,int(aR.x+.5)),0); }
 void main(){ int k=int(position4.w+.5); vec4 F=T(68); if((k==12&&F.x<.5)||((k==4||k==6)&&F.x>.5)||((k==7||k==14)&&F.y<.5)){ gl_Position=vec4(2.,2.,2.,1.); return; }
