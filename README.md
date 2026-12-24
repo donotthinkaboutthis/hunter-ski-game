@@ -52,10 +52,10 @@ Hunter Mountain:
 
 Breckenridge:
 
-- Terrain: 1 m USGS 3DEP lidar survey on a 3 m grid, 6.6 by 6.1 km, from the town at 9,400 ft to the top of Peak 8
+- Terrain: 1 m USGS 3DEP lidar survey on a 3 m grid, 6.6 by 6.1 km, from the town at 9,400 ft to the ridge at 13,200 ft
 - Trees: 698,723, each one seen by the laser, told apart as spruce, lodgepole pine and aspen by height, slope and the satellite image
-- Trails, 24 lifts and 1,738 buildings: OpenStreetMap data through Overture Maps. Trail lines are moved to the middle of their open snow
-- Buildings: 805 houses near the slopes are put together from roof shapes measured by lidar. The main lodges are modelled by hand after photos
+- 192 named trails, 35 lifts and carpets, 2,547 buildings: OpenStreetMap data through Overture Maps. Trail lines are moved to the middle of their open snow
+- Buildings: 809 houses near the slopes are put together from roof shapes measured by lidar. The main lodges are modelled by hand after photos
 - Mountains out to 40 km: USGS 3DEP heights, with woods, rock and snow from a Sentinel-2 image of February 2023
 - Terrain parks: Park Lane, Freeway, Highway 9 and El Dorado, where [the park guide](https://www.breckenridgeskiandsport.com/?p=3702) and the map put them
 
