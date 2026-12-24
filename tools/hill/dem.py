@@ -1,5 +1,5 @@
 """The bare ground of one mountain's box from the best open survey there is, as <work>/<key>/dem.npy: row 0 is the north edge.
-United States: USGS 3DEP one metre lidar. Canada: HRDEM lidar mosaic. Alps: swissALTI3D and the lidar of Trentino, South Tyrol and Veneto through the
+United States: USGS 3DEP one metre lidar. Canada: the HRDEM lidar mosaic where it reaches, MRDEM-30 above it. Alps: swissALTI3D and the lidar of Trentino, South Tyrol and Veneto through the
 terrain tiles of Mapterhorn. Elsewhere: Copernicus GLO-30.   usage: python3 tools/hill/dem.py <key>"""
 import json, os, re, sys, time, urllib.parse, urllib.request
 CA = os.path.expanduser('~/.ccr/ca-bundle.crt')
@@ -10,7 +10,7 @@ from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hills import HILL, WORK
-HRDEM = '/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/{}-mosaic-1m-{}.tif'; GLO = '/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{0}_00_{1}_00_DEM/Copernicus_DSM_COG_10_{0}_00_{1}_00_DEM.tif'
+HRDEM = '/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/{}-mosaic-1m-{}.tif'; MRDEM = '/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif'; GLO = '/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{0}_00_{1}_00_DEM/Copernicus_DSM_COG_10_{0}_00_{1}_00_DEM.tif'
 
 
 def grid(key, res=None):
@@ -48,9 +48,17 @@ def tiles(key, z, res=None):
     T, w, h, crs = grid(key, res); return mosaic(T, w, h, crs, z)
 
 
+def canada(key, sheet):
+    """the laser has only seen the valleys. Above them stands the 30 metre model without trees, and over 80 metres one fades into the other"""
+    from scipy import ndimage as nd
+    r = HILL[key]['res']; a, b = lay(HRDEM.format(sheet, 'dtm'), key), lay(MRDEM, key, how=Resampling.cubic_spline); s = lay(HRDEM.format(sheet, 'dsm'), key); np.save(f'{WORK}/{key}/dsm.npy', s); ok = nd.binary_opening(np.isfinite(a), iterations=3); print('laser', ok.mean().round(3))
+    if not ok.any(): return b
+    d = np.where(ok, a - b, 0); print('against the 30 m model', np.percentile(d[ok], [1, 50, 99]).round(1)); k = np.clip((nd.distance_transform_edt(ok) * r - 6) / 80, 0, 1); k = k * k * (3 - 2 * k); return b + d * k
+
+
 def main(key):
     os.makedirs(f'{WORK}/{key}', exist_ok=True); t0 = time.time(); e = HILL[key]['epsg']
-    if e in (32610, 32611): t = {'whistler': '2_4', 'lakelouise': '3_4'}[key]; o = lay(HRDEM.format(t, 'dtm'), key); np.save(f'{WORK}/{key}/dsm.npy', lay(HRDEM.format(t, 'dsm'), key))
+    if e in (32610, 32611): o = canada(key, {'whistler': '2_4', 'lakelouise': '3_4'}[key])
     elif e == 32632: o = tiles(key, 15)
     elif e == 32719: o = lay(GLO.format('S33', 'W071'), key, how=Resampling.cubic_spline)
     else: o = usgs(key)

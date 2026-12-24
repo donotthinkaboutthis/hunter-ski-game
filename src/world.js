@@ -164,8 +164,9 @@ export function textures(world, renderer) {
   };
   // distant hills: slope, tree cover and, filled in by hours.js, the shadow one hill throws on the next
   const hills = (h, n, c, cover) => {
-    const o = new Uint8Array(n * n * 4), e = v => clamp(127.5 + v * 100, 0, 255);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, q = k * 4, a = i ? k - 1 : k, b = i < n - 1 ? k + 1 : k, u = j ? k - n : k, d = j < n - 1 ? k + n : k; o[q] = e((h[b] - h[a]) / (2 * c)); o[q + 1] = e((h[d] - h[u]) / (2 * c)); o[q + 2] = cover[k]; o[q + 3] = 255; } return o; };
+    const o = new Uint8Array(n * n * 4), e = v => clamp(127.5 + v * 100, 0, 255), m = Math.round(Math.sqrt(cover.length)), g = m / n; // the outer cover has cells of its own size
+    const at = (i, j) => { const u = clamp((i + .5) * g - .5, 0, m - 1.001), v = clamp((j + .5) * g - .5, 0, m - 1.001), x = u | 0, y = v | 0, k = y * m + x; return lerp(lerp(cover[k], cover[k + 1], u - x), lerp(cover[k + m], cover[k + m + 1], u - x), v - y); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, q = k * 4, a = i ? k - 1 : k, b = i < n - 1 ? k + 1 : k, u = j ? k - n : k, d = j < n - 1 ? k + n : k; o[q] = e((h[b] - h[a]) / (2 * c)); o[q + 1] = e((h[d] - h[u]) / (2 * c)); o[q + 2] = m === n ? cover[k] : at(i, j); o[q + 3] = 255; } return o; };
   const R = MID.n, mh = new Float32Array(R * R), h20 = world.h20 = new Float32Array(R * R / 4), tone = new Uint8Array(R * R / 2); for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) mh[j * R + i] = world.farH(MID.x0 + (i + .5) * MID.r, MID.z0 + (j + .5) * MID.r);
   for (let j = 0; j < R / 2; j++) for (let i = 0; i < R / 2; i++) { const k = (j * R + i) * 2; h20[j * R / 2 + i] = (mh[k] + mh[k + 1] + mh[k + R] + mh[k + R + 1]) / 4; }
   for (let i = 0; i < h20.length; i++) { tone[i * 2] = world.tone[i] < 50 ? 153 : world.tone[i]; tone[i * 2 + 1] = 255; }

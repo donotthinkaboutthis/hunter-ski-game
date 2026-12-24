@@ -87,6 +87,20 @@ def veg1():
     return c1[:NH, :NW]
 
 
+def newer(T, c1):
+    """runs cut after the survey flew: where a groomed line goes deep through the woods with no opening near it, a lane as wide as such runs are"""
+    s = 2.; k = steps(s); w = nd.gaussian_filter(pool((c1 > 3).astype(np.float32), R, k * R, np.mean), 1.2) > .45; s = k * R; r = max(1, round(6 / s)); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; disc = xx ** 2 + yy ** 2 <= r * r; d = nd.distance_transform_edt(~nd.binary_opening(~w, disc)) * s; o = []
+    for t in T:
+        if not t['groom']: continue
+        p = np.array(t['p'], float); L = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; u = np.arange(0, L[-1], 5.); q = np.stack([np.interp(u, L, p[:, i]) for i in (0, 1)], 1); deep = nd.map_coordinates(d, [q[:, 1] / s - .5, q[:, 0] / s - .5], order=0, mode='nearest') > 22; lab, n = nd.label(deep)
+        for i in range(1, n + 1):
+            j = np.nonzero(lab == i)[0]
+            if len(j) >= 10: o.append((q[max(0, j[0] - 9):j[-1] + 10], {'easy': 40, 'intermediate': 36}.get(t['d'], 30)))
+    m = np.zeros((NH, NW), bool)
+    for v in {v for _, v in o}: m |= paint([q for q, b in o if b == v], v)
+    print('  runs newer than the survey', round(sum(len(q) * 5 for q, _ in o) / 1000, 1), 'km of', round(sum(np.hypot(*np.diff(np.array(t['p'], float), axis=0).T).sum() for t in T if t['groom']) / 1000)); return m
+
+
 def masks():
     D = dem(); T = trails(D); c1 = veg1(); im = Image.new('L', (NW, NH)); d = ImageDraw.Draw(im)
     for _, _, _, q in buildings(): d.polygon([(x / R, z / R) for x, z in q], fill=255)
@@ -94,7 +108,7 @@ def masks():
     for n, t, q in lifts():
         if t['aerialway'] in wide: lm |= paint([q], wide[t['aerialway']])
     # the canopy map of the satellites has soft edges: the line of a run that the woods seem to cover is cut free
-    own = paint([t['p'] for t in T if t['groom']], Q.get('lane', 7)); veg = np.where(bm | lm | own, 0, c1); veg = np.where(nd.median_filter((veg > 2.).astype(np.uint8), 3) > 0, veg, 0); save('veg', veg.astype(np.float16)); save('built', bm); save('cable', lm)
+    own = paint([t['p'] for t in T if t['groom']], Q.get('lane', 7)) | newer(T, c1); veg = np.where(bm | lm | own, 0, c1); veg = np.where(nd.median_filter((veg > 2.).astype(np.uint8), 3) > 0, veg, 0); save('veg', veg.astype(np.float16)); save('built', bm); save('cable', lm)
     # groomed snow: open ground on both sides of a groomed line, as far as the edge of the woods. Where there are no woods a groomer makes some passes
     op = gauss((veg < 2).astype(np.float32), 1.5); edge = nd.distance_transform_edt(gauss((veg > 2).astype(np.float32), 2.5) < .35).astype(np.float32) * R; line = paint([t['p'] for t in T if t['groom']], 2)
     dl, (jj, ii) = nd.distance_transform_edt(~line, return_indices=True); dl *= R; e = nd.maximum_filter(edge, 2 * steps(4) + 1)[jj, ii]; most = Q.get('open', 24); reach = np.where(e > 42, most, np.clip(e * 1.55 + 5, 11, 44)); sm = gauss(D, 8); gz, gx = np.gradient(sm, R); slope = np.hypot(gx, gz); del sm, gz, gx; save('slope', cells(slope).astype(np.float32)); gm = (op > .6) & (dl < reach) & ~bm & (slope < .62)
@@ -232,7 +246,7 @@ def people(J, hh):
 
 
 def files():
-    low = Q['low']; png(coded(np.round((load('snow') - low) / .03).astype(np.int64)), 'height'); grey(load('groom'), 'groom', 72); grey(load('canopy'), 'canopy', 58); grey(load('bumps'), 'bumps', 70); grey(load('rock'), 'rock', 74)
+    low = Q['low']; png(coded(np.round((load('snow') - low) / Q.get('step', .03)).astype(np.int64)), 'height'); grey(load('groom'), 'groom', 72); grey(load('canopy'), 'canopy', 58); grey(load('bumps'), 'bumps', 70); grey(load('rock'), 'rock', 74)
     # trees by squares of 64 m, sorted from north to south inside each: steps south, places east, and height with kind in one byte. Numbers per square stand in front
     a = load('trees'); tx, tz = int(W // TILE) + 1, int(H // TILE) + 1; x, z = np.round(a[:, 0] * 4).astype(int), np.round(a[:, 1] * 4).astype(int); t = (z // (TILE * 4)) * tx + x // (TILE * 4); o = np.lexsort((z, t)); x, z, t, a = x[o] % 256, z[o] % 256, t[o], a[o]; n = np.bincount(t, minlength=tx * tz)
     dz = np.diff(z, prepend=0); start = np.r_[True, t[1:] != t[:-1]][:len(t)]; dz = np.where(start, z, dz); hk = np.clip(np.round((a[:, 2] - 1.5) / Q.get('tall', .5)), 0, 63).astype(int) * 4 + a[:, 3].astype(int); w = 2048; pad = lambda v: np.pad(v, (0, -len(v) % w)).reshape(-1, w).astype('uint8')

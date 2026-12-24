@@ -1,0 +1,7 @@
+[
+ {"key": "hunter", "slug": "hunter", "id": "hunter", "place": "New York"},
+ {"key": "breckenridge", "slug": "breckenridge", "id": "breckenridge", "place": "Colorado"},
+ {"key": "brighton", "slug": "brighton", "id": "brighton", "place": "Utah"},
+ {"key": "snowbird", "slug": "snowbird", "id": "snowbird", "place": "Utah"},
+ {"key": "jacksonhole", "slug": "jackson-hole", "id": "jackson-hole", "place": "Wyoming"}
+]

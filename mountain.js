@@ -1,3 +1,3 @@
-// Which mountain to load. The copies made for the site (tools/site.py) name one here, on a local server add ?m=breckenridge
-const m = new URLSearchParams(location.search).get('m') ?? 'hunter';
+// Which mountain to load. A page of the site names it on its html element (tools/site.py), on a local server add ?m=breckenridge
+const m = document.documentElement.dataset.hill ?? new URLSearchParams(location.search).get('m') ?? 'hunter';
 export const { M } = await import(`./mountains/${/^[a-z]+$/.test(m) ? m : 'hunter'}/mountain.js`);
