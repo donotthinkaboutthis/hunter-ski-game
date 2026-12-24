@@ -34,7 +34,7 @@ for k in os.listdir(f'{game}/mountains'):
 page0 = '\n'.join(l for l in open(f'{root}/index.html', encoding='utf-8').read().split('\n') if 'claude:search' not in l)
 for q in LIST:
     t = said(q['key'], 'name', 'lead', 'about', 'credit', 'ground'); path = f"/explore/{q['slug']}/"; out = os.path.join(site, 'explore', q['slug']); page = page0
-    more = [q] + q.get('near', []) if q.get('id') else q.get('near', []); links = '<a href="/explore/">All mountains</a>' + ''.join(f'<a href="/resort?id={n["id"]}">{esc(n.get("name") or t["name"])} snow and trip details</a>' for n in more)
+    more = [q] + q.get('near', []) if q.get('id') else q.get('near', []); links = '<a href="/explore/">All mountains</a>' + ''.join(f'<a href="/resort?id={n["id"]}">{esc(n["name"]) + " details" if n is not q else "Snow and trip details"}</a>' for n in more)
     page = page.replace('<html lang="en">', f'<html lang="en" data-hill="{q["key"]}">', 1).replace('<meta charset="utf-8">', f'''<meta charset="utf-8">
 <base href="/explore/game/">
 <link rel="icon" href="/favicon.ico" sizes="32x32">

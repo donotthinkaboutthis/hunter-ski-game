@@ -1,7 +1,9 @@
 [
- {"key": "hunter", "slug": "hunter", "id": "hunter", "place": "New York"},
- {"key": "breckenridge", "slug": "breckenridge", "id": "breckenridge", "place": "Colorado"},
- {"key": "brighton", "slug": "brighton", "id": "brighton", "place": "Utah"},
- {"key": "snowbird", "slug": "snowbird", "id": "snowbird", "place": "Utah"},
- {"key": "jacksonhole", "slug": "jackson-hole", "id": "jackson-hole", "place": "Wyoming"}
+ {"key": "hunter", "slug": "hunter", "id": "hunter", "place": "New York", "runs": 6, "drop": 1470, "alt": "Skiing down Hellgate in the Hunter Mountain game, with the chairlift and the valley ahead"},
+ {"key": "breckenridge", "slug": "breckenridge", "id": "breckenridge", "place": "Colorado", "runs": 8, "drop": 2880, "alt": "Skiing down Euphoria in the Breckenridge game, with the town and the mountains across the valley ahead"},
+ {"key": "brighton", "slug": "brighton", "id": "brighton", "place": "Utah", "runs": 8, "drop": 1690, "alt": "Skiing down Elk Park in the Brighton game, between tall firs, with the Wasatch peaks ahead"},
+ {"key": "snowbird", "slug": "snowbird", "id": "snowbird", "place": "Utah", "runs": 9, "drop": 2820, "alt": "Skiing down Regulator Johnson in the Snowbird game, with a wall of rocky peaks across the canyon"},
+ {"key": "jacksonhole", "slug": "jackson-hole", "id": "jackson-hole", "place": "Wyoming", "runs": 8, "drop": 4010, "alt": "Skiing down Gros Ventre in the Jackson Hole game, high above the wide white valley"},
+ {"key": "deervalley", "slug": "deer-valley", "id": "deer-valley", "place": "Utah", "runs": 9, "drop": 2740, "alt": "Skiing down Mayflower Bowl in the Deer Valley game, with a wooded ridge and white hills ahead"},
+ {"key": "lakelouise", "slug": "lake-louise", "id": "lake-louise", "place": "Alberta", "runs": 9, "drop": 2800, "alt": "Skiing down Wiwaxy in the Lake Louise game, with Mount Temple across the Bow Valley"}
 ]

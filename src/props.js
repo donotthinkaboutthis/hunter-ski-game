@@ -207,12 +207,12 @@ export class Props {
   }
   // a cable car waits 40 s at each end and slows down before it gets there
   there(t, l) { const go = l.tot / l.speed + 14, T = go + 40, q = t % (2 * T), f = u => { const a = 14 / go, v = 1 / (1 - a); return u < a ? v * u * u / (2 * a) : u > 1 - a ? 1 - v * (1 - u) ** 2 / (2 * a) : v * (u - a / 2); }, up = q < T ? f(clamp(q / go, 0, 1)) : 1 - f(clamp((q - T) / go, 0, 1)); return clamp(up, .001, .999) * l.tot; }
-  // move every chair, then hand the ones within sight to the graphics card
-  update(t, eye) {
+  // move every chair, then hand the ones within sight to the graphics card. One that would pass through the camera is left out
+  update(t, eye, cam) {
     const A = this.chairs, far = M.chairs ?? 1e9; let o = 0; for (const s of this.sets.values()) s.k = 0;
     for (const l of this.lines) {
       const b = l.box, away = Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[2]), Math.max(b[1] - eye.z, 0, eye.z - b[3])) > far; l.away = away; if (away) { o += l.n * 4; continue; }
-      let j = 0; const run = l.tram ? this.there(t, l) : t * l.speed, s0 = run % l.gap, gone = run / l.gap | 0, S = l.set, C = S.at.array; for (let i = 0; i < l.n; i++) { const s = s0 + i * l.gap; while (j + 2 < l.cum.length && l.cum[j + 1] < s) j++; l.up[i] = j < l.half - 1 && j > 0 ? 1 : 0; l.turn[i] = ((i - gone) % l.n + l.n) % l.n; const a = l.loop[j], b = l.loop[j + 1], k = clamp((s - l.cum[j]) / (l.cum[j + 1] - l.cum[j] || 1), 0, 1); A[o] = a[0] + (b[0] - a[0]) * k; A[o + 1] = a[1] + (b[1] - a[1]) * k; A[o + 2] = a[2] + (b[2] - a[2]) * k; A[o + 3] = Math.atan2(b[0] - a[0], b[2] - a[2]); if (Math.abs(A[o] - eye.x) < far && Math.abs(A[o + 2] - eye.z) < far) { const q = S.k++ * 4; for (let c = 0; c < 4; c++) C[q + c] = A[o + c]; } o += 4; }
+      let j = 0; const run = l.tram ? this.there(t, l) : t * l.speed, s0 = run % l.gap, gone = run / l.gap | 0, S = l.set, C = S.at.array; for (let i = 0; i < l.n; i++) { const s = s0 + i * l.gap; while (j + 2 < l.cum.length && l.cum[j + 1] < s) j++; l.up[i] = j < l.half - 1 && j > 0 ? 1 : 0; l.turn[i] = ((i - gone) % l.n + l.n) % l.n; const a = l.loop[j], b = l.loop[j + 1], k = clamp((s - l.cum[j]) / (l.cum[j + 1] - l.cum[j] || 1), 0, 1); A[o] = a[0] + (b[0] - a[0]) * k; A[o + 1] = a[1] + (b[1] - a[1]) * k; A[o + 2] = a[2] + (b[2] - a[2]) * k; A[o + 3] = Math.atan2(b[0] - a[0], b[2] - a[2]); if (Math.abs(A[o + 1] - 2 - cam.y) < 3 && Math.hypot(A[o] - cam.x, A[o + 2] - cam.z) < (l.tram ? 8 : 3.6)) A[o + 1] -= 900; if (Math.abs(A[o] - eye.x) < far && Math.abs(A[o + 2] - eye.z) < far) { const q = S.k++ * 4; for (let c = 0; c < 4; c++) C[q + c] = A[o + c]; } o += 4; }
     }
     for (const s of this.sets.values()) { s.g.instanceCount = s.k; s.mesh.visible = s.k > 0; s.at.clearUpdateRanges(); s.at.addUpdateRange(0, s.k * 4); s.at.needsUpdate = true; }
   }
