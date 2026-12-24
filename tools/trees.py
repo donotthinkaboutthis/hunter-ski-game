@@ -2,7 +2,8 @@
 # hangs them on tree skeletons for the close-up models, then photographs those models for the distant forest.
 import bpy, numpy as np, math, json, sys, os
 from PIL import Image
-OUT='/home/user/hunter-ski-game/mountains/hunter/trees/'; TMP='/root/w/tree/'; os.makedirs(TMP,exist_ok=True); os.makedirs(OUT,exist_ok=True)
+OUT='/home/user/hunter-ski-game/mountains/hunter/trees/'; TMP='/root/w/tree/'
+if __name__=='__main__': os.makedirs(TMP,exist_ok=True); os.makedirs(OUT,exist_ok=True)
 rng=np.random.default_rng(11); nrm=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
 def scene(w,h,sx,samples=24):
     bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=samples; s.render.use_persistent_data=True
@@ -54,14 +55,14 @@ def tube(b,p,r,c,sides=5,uvrect=None,uvlen=1.5):
 def ribbon(b,p0,p1,w0,w1,c):
     d=nrm(p1-p0); s=np.stack([-d[:,1],d[:,0],np.zeros(len(d))],1); n=len(p0)
     v=np.stack([p0-s*w0,p0+s*w0,p1+s*w1,p1-s*w1],1).reshape(-1,3); b.add(v,np.arange(4*n).reshape(-1,4),np.repeat(c,4,0))
-def needleSpray(seed):
+def needleSpray(seed,snowy=.92,clump=.86,long=(.016,.026),fine=620,gap=.034,wide=.0019,green=((.030,.062,.030),(.050,.075,.030))):
     r=np.random.default_rng(seed); b=B(); tw=[]
     def twig(p,a,L,lv):
         n=max(4,int(L/.03)); q=[np.array(p)]; A=a
         for i in range(n): A+=r.normal(0,.05); q.append(q[-1]+np.array([math.cos(A),math.sin(A),0])*L/n)
         q=np.array(q); tw.append((q,.0055*(1 if lv else 1.9),lv))
         if lv<2:
-            m=int(L/(.034 if lv==0 else .05))
+            m=int(L/(gap if lv==0 else gap*1.47))
             for k in range(m):
                 t=(k+.6)/m; i=min(int(t*n),n-1); sd=1 if k%2 else -1
                 l=(.40*(math.sin(math.pi*min(1,t*.92+.10))**.8) if lv==0 else .11*(1-t*.7))*r.uniform(.7,1.1)
@@ -70,33 +71,33 @@ def needleSpray(seed):
     snow=[]
     for q,w,lv in tw:
         n=len(q)-1; ribbon(b,q[:-1],q[1:],np.full((n,1),w*.6),np.full((n,1),w*.5),np.tile([[.10,.065,.04]],(n,1)))
-        L=np.linalg.norm(q[-1]-q[0]); m=int(L*620); t=np.sort(r.random(m))*n; i=np.minimum(t.astype(int),n-1); p=q[i]+(q[i+1]-q[i])*(t-i)[:,None]
+        L=np.linalg.norm(q[-1]-q[0]); m=int(L*fine); t=np.sort(r.random(m))*n; i=np.minimum(t.astype(int),n-1); p=q[i]+(q[i+1]-q[i])*(t-i)[:,None]
         d=nrm(q[i+1]-q[i]); s=np.stack([-d[:,1],d[:,0],0*d[:,0]],1)*np.where(r.random(m)<.5,1,-1)[:,None]
-        e=p+(d*r.uniform(.2,.8,(m,1))+s*r.uniform(.7,1,(m,1)))*r.uniform(.016,.026,(m,1)); e[:,2]=r.uniform(-.006,.008,m); p=p.copy(); p[:,2]+=r.uniform(0,.004,m)
-        g=r.uniform(.6,1.25,(m,1)); hue=r.random((m,1)); ribbon(b,p,e,np.full((m,1),.0019),np.full((m,1),.0008),g*(np.array([[.030,.062,.030]])*(1-hue)+np.array([[.050,.075,.030]])*hue))
-        if lv<=1 and r.random()<.92: snow.append(q)
+        e=p+(d*r.uniform(.2,.8,(m,1))+s*r.uniform(.7,1,(m,1)))*r.uniform(*long,(m,1)); e[:,2]=r.uniform(-.006,.008,m); p=p.copy(); p[:,2]+=r.uniform(0,.004,m)
+        g=r.uniform(.6,1.25,(m,1)); hue=r.random((m,1)); ribbon(b,p,e,np.full((m,1),wide),np.full((m,1),wide*.42),g*(np.array([green[0]])*(1-hue)+np.array([green[1]])*hue))
+        if lv<=1 and r.random()<snowy: snow.append(q)
     for q in snow: # snow resting along the twigs, in broken clumps
         for i in range(1,len(q)):
-            if r.random()<.86:
+            if r.random()<clump:
                 m=11; an=np.linspace(0,2*np.pi,m,False); rad=r.uniform(.007,.021); w=rad*(1+.16*r.normal(size=m)); c=q[i]+[*r.normal(0,.007,2),.013]
                 v=np.concatenate([[c+[0,0,.008]],c+np.stack([np.cos(an)*w*1.3,np.sin(an)*w,0*an-.002],1)]); b.add(v,[[0,1+k,1+(k+1)%m] +[1+(k+1)%m] for k in range(m)],np.array([.80,.85,.93])*r.uniform(.93,1.05))
     return b
-def twigSpray(seed):
+def twigSpray(seed,snowy=.42):
     r=np.random.default_rng(seed); b=B()
     def go(p,a,L,w,lv):
         n=max(3,int(L/.045)); q=[np.array(p,float)]; A=a
         for i in range(n): A+=r.normal(0,.10)-.03*A; q.append(q[-1]+np.array([math.cos(A),math.sin(A),r.normal(0,.02)])*L/n)
         q=np.array(q); ws=np.linspace(w,w*.45,n+1)[:,None]; g=r.uniform(.8,1.2)
         ribbon(b,q[:-1],q[1:],ws[:-1],ws[1:],np.tile([[.155*g,.125*g,.105*g]],(n,1)))
-        k=np.nonzero(r.random(n)<.42)[0]
+        k=np.nonzero(r.random(n)<snowy)[0]
         if lv<3 and len(k): o=np.array([0,.0,.02]); s=ws[:-1][k]*.62; ribbon(b,q[:-1][k]+o,q[1:][k]+o,s,s,np.tile([[.78,.83,.92]],(len(k),1)))
         if lv<4:
             m={0:11,1:7,2:5,3:2}[lv]
             for j in range(m):
                 t=(j+.7)/m; i=min(int(t*n),n-1); go(q[i],a+(1 if j%2 else -1)*r.uniform(.45,.95),L*(1-.55*t)*r.uniform(.42,.66),w*.52,lv+1)
     go([.01,0,0],0,.72,.0072,0); return b
-def spray(fn,seed,name):
-    s,c=scene(640,640,1.0,20); v,f,col,_,_=fn(seed).get(); v=v.copy(); v[:,0]-=.5; mesh('s',v,f,col,mat=emis('col')); c.location=(0,0,3); shoot(TMP+name,False)
+def spray(fn,seed,name,**o):
+    s,c=scene(640,640,1.0,20); v,f,col,_,_=fn(seed,**o).get(); v=v.copy(); v[:,0]-=.5; mesh('s',v,f,col,mat=emis('col')); c.location=(0,0,3); shoot(TMP+name,False)
     return Image.open(TMP+name)
 def bleed(im,it=24): # push colour outwards under the transparent pixels so mip levels do not darken
     from scipy import ndimage as nd
@@ -113,18 +114,18 @@ def bark(kind):
     return Image.fromarray(np.uint8(np.clip(c,0,255))).convert('RGBA')
 # ------------------------------------------------ whole trees; atlas quadrants: 0,0 needles  1,0 twigs  0,1 bark  1,1 pale bark
 Q=lambda u,qx,qy:np.stack([(qx+np.clip(u[:,0],0,1)*.96+.02)*.5,1-(qy+1-(np.mod(u[:,1],1.0001)*.96+.02))*.5],1)
-def card(b,o,d,up,L,Wd,droop,c0,ctr,qx,seg=3,tent=.35,flip=False):
+def card(b,o,d,up,L,Wd,droop,c0,ctr,qx,seg=3,tent=.35,flip=False,qy=0):
     d=nrm(d); s=nrm(np.cross(d,up)); u=np.cross(s,d); V=[];U=[];C=[]
     for i in range(seg+1):
         t=i/seg; p=o+d*L*t+np.array([0,0,-1])*droop*L*t*t
         for j,w in enumerate((-1,0,1)): V.append(p+s*w*Wd*.5-u*abs(w)*Wd*.5*tent); U.append([t,.5+w*.5*(-1 if flip else 1)]); C.append(c0*(.55+.45*t))
     V=np.array(V); f=[[i*3+j,i*3+j+1,i*3+j+4,i*3+j+3] for i in range(seg) for j in range(2)]; n=nrm(nrm(V-ctr)*.8+np.array([0,0,.55])+u*.25)
-    b.add(V,f,np.array(C)[:,None]*np.ones(3),Q(np.array(U),qx,0),n)
-def quadBark(b,p,r,c,sides,kind,ul=2.):
+    b.add(V,f,np.array(C)[:,None]*np.ones(3),Q(np.array(U),qx,qy),n)
+def quadBark(b,p,r,c,sides,kind,ul=2.,at=None):
     # keep v inside one tile per segment so the atlas never wraps mid-face
     p=np.asarray(p,float); t=B(); tube(t,p,r,c,sides); v,f,cc,u,n=t.get(); k=sides+1
     for i in range(len(p)-1):
-        vv=v[i*k:(i+2)*k]; uu=np.stack([np.tile(np.linspace(0,1,k),2),np.repeat([0,.999],k)],1); j=np.arange(sides); b.add(vv,np.stack([j,j+1,j+k+1,j+k],1),cc[i*k:(i+2)*k],Q(uu,kind,1),n[i*k:(i+2)*k])
+        vv=v[i*k:(i+2)*k]; uu=np.stack([np.tile(np.linspace(0,1,k),2),np.repeat([0,.999],k)],1); j=np.arange(sides); b.add(vv,np.stack([j,j+1,j+k+1,j+k],1),cc[i*k:(i+2)*k],(at or Q)(uu,kind,1),n[i*k:(i+2)*k])
 def conifer(seed,H=18.,full=1.):
     r=np.random.default_rng(seed); b=B(); z=np.linspace(0,1,9); bend=r.normal(0,.10,(9,2)).cumsum(0)*.25; bend[0]=0
     P=np.c_[bend,z*H]; quadBark(b,P,.20*(1-z*.97)+.012,1.,7,0); R=r.uniform(2.5,3.2)*full; n=250; base=r.uniform(.05,.12)

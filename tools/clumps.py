@@ -1,20 +1,22 @@
 """Stands of about a dozen trees on one card, for the woods beyond the surveyed square. Built from the single tree atlas.
-usage: python3 tools/clumps.py <assets dir>"""
+usage: python3 tools/clumps.py <trees dir> [west]"""
 import os, sys
 import numpy as np
 from PIL import Image
 
-A = sys.argv[1]; TW, TH, SS = 256, 128, 4; W, H = TW * SS, TH * SS; tw = H // 2
-col = Image.open(f'{A}/forest_color.webp').convert('RGBA').resize((tw * 8, H * 2), Image.BOX); nrm = Image.open(f'{A}/forest_normal.webp').convert('RGB').resize((tw * 8, H * 2), Image.BOX)
+A = sys.argv[1]; WEST = sys.argv[-1] == 'west'; ROWS = 3 if WEST else 2; TW, TH, SS = 256, 128, 4; W, H = TW * SS, TH * SS; tw = H // 2
+col = Image.open(f'{A}/forest_color.webp').convert('RGBA').resize((tw * 8, H * ROWS), Image.BOX); nrm = Image.open(f'{A}/forest_normal.webp').convert('RGB').resize((tw * 8, H * ROWS), Image.BOX)
 C = np.asarray(col).astype(np.float32) / 255; N = np.asarray(nrm).astype(np.float32) / 255; rng = np.random.default_rng(4)
 out, onr = np.zeros((TH * 3, TW * 8, 4), np.float32), np.zeros((TH * 3, TW * 8, 3), np.float32)
-for row, (count, mix) in enumerate(((13, 1.), (15, .35), (17, .10))):
+# hardwoods with some spruce in the east. In the west spruce, lodgepole with a few spruces, aspen with a few pines
+PLAN = ((15, (1., 0, 0)), (16, (.12, .88, 0)), (17, (.04, .22, .74))) if WEST else ((13, 1.), (15, .35), (17, .10))
+for row, (count, mix) in enumerate(PLAN):
     for k in range(8):
-        conifers = 0. if row == 2 and k < 5 else mix
+        conifers = mix if WEST else 0. if row == 2 and k < 5 else mix
         rgb, nn, a = np.zeros((H, W, 3), np.float32), np.zeros((H, W, 3), np.float32), np.zeros((H, W), np.float32)
         xs = (np.arange(count) + rng.uniform(-.45, .45, count)) / (count - 1); rng.shuffle(xs)
         for i in range(count):
-            depth = 1 - i / (count - 1); con = rng.random() < conifers; s = rng.uniform(.62, 1.) * (.9 if con and conifers < .9 else 1.) * (1 - .22 * (2 * abs(xs[i] - .5)) ** 3); t = rng.integers(8); r0 = 0 if con else H
+            depth = 1 - i / (count - 1); kind = rng.choice(3, p=np.array(conifers) / sum(conifers)) if WEST else 0 if rng.random() < conifers else 1; s = rng.uniform(.62, 1.) * (.9 if not WEST and kind == 0 and conifers < .9 else .8 if WEST and kind == 2 else 1.) * (1 - .22 * (2 * abs(xs[i] - .5)) ** 3); t = rng.integers(8); r0 = kind * H
             w, h = max(8, int(tw * s * rng.uniform(.95, 1.25))), int(H * s); box = (t * tw, r0, (t + 1) * tw, r0 + H); flip = rng.random() < .5
             src = np.dstack([C[box[1]:box[3], box[0]:box[2]], N[box[1]:box[3], box[0]:box[2]]]); jj = (np.arange(h) * H // h); ii = np.arange(w) * tw // w; ii = ii[::-1] if flip else ii; src = src[jj][:, ii]
             if flip: src[..., 4] = 1 - src[..., 4]
