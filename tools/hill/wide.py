@@ -82,6 +82,13 @@ def inbox(key, a, r):
     x, z, w, h = HILL[key]['box']; X, Y = corner(key, MID); k = int(round(10 / r)); a = a[:a.shape[0] // k * k, :a.shape[1] // k * k].reshape(a.shape[0] // k, k, a.shape[1] // k, k).mean((1, 3)).astype(np.float32); J, I = np.mgrid[0:2048, 0:2048].astype(np.float32); u, v = (X + (I + .5) * 10 - x) / 10 - .5, (z - Y + (J + .5) * 10) / 10 - .5; ok = (u >= 0) & (v >= 0) & (u <= a.shape[1] - 1) & (v <= a.shape[0] - 1); return nd.map_coordinates(a, [v, u], order=1, mode='nearest'), ok
 
 
+def hardwoods(s, ci, sh, el, con=None):
+    """the eastern woods, which have no leaves in winter: shares of conifers and of open snow, and the tone. What is left over is bare hardwood. See tools/far.py"""
+    b2, b3, b4, b8 = s; ndvi = (b8 - b4) / (b8 + b4 + 1e-3); shade = np.maximum(1 - smooth(.1, .4, ci), sh); lit = (.30 + .70 * ci / math.sin(math.radians(el))) * (1 - shade) + .56 * shade; flat = (b2 + b3 + b4) / 3 / lit
+    if con is None: con = smooth(.24 + .16 * shade, .56 + .08 * shade, ndvi)
+    opn = smooth(.40, .68, flat) * (1 - con); ref = np.exp(np.log(.055) * con + np.log(.62) * opn + np.log(.26) * (1 - con - opn)); return con, opn, np.clip(.5 + .42 * np.log(np.maximum(flat, .01) / ref), 0, 1)
+
+
 def cover(key):
     """shares of evergreen trees, bare rock and open water in every cell, and a tone that keeps the grain of the real ground"""
     q = json.load(open(f'{WORK}/{key}/scene.json')); az, el = q['az'], q['el']; line = HILL[key]['line'][1]; fs, fw = np.ones(4), np.ones(4)
@@ -104,6 +111,10 @@ def cover(key):
         n = nd.gaussian_filter(np.random.default_rng(1).normal(size=h.shape).astype(np.float32), 90 / r); up = smooth(line + 10, line + 170, h + 45 * n / n.std()); low = 1 - smooth(line - 210, line + 10, h); a = con * up; b = rock * low * (1 - smooth(.75, 1.1, sl)); con, rock = con - a + b * .6, rock + a * .8 - b  # lower down grey is not rock but thin woods over snow
         if nm == MID: con = np.where(ok & (tall < .02), con * .25, con)  # the laser saw no tree there
         con, rock = np.where(wet, 0, con), np.where(wet, 0, rock); lum = s[:3].mean(0); ref = sno[:3].mean(0) * np.clip(1 - con - rock, 0, 1) + ((WOOD * fw)[:3].mean() * con + ROCK[:3].mean() * rock) * k; tone = np.clip(.5 + .42 * np.log(np.maximum(lum, .01) / ref), 0, 1)
+        if HILL[key]['woods'] == 'east':  # open snow in the place of rock
+            con = None
+            if HILL[key].get('green'): g = json.load(open(f'{WORK}/{key}/green.json')); con = hardwoods(np.nan_to_num(np.load(f'{WORK}/{key}/green_{nm}.npy') / 10000., nan=.3), sun(h, r, g['az'], g['el'])[0], shadow(h, r, g['az'], g['el']), g['el'])[0]
+            con, rock, tone = hardwoods(s, ci, sh, el, con)
         print('  ', nm, 'trees', con.mean().round(3), 'rock', rock.mean().round(3), 'water', wet.mean().round(4), 'tone', np.percentile(tone, [5, 50, 95]).round(2), flush=True)
         for v, a in (('con', con), ('rock', rock), ('tone', tone), ('wet', wet)): np.save(f'{WORK}/{key}/{nm}_{v}.npy', a.astype(np.float32))
 

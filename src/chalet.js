@@ -21,9 +21,10 @@ export function truss(F, m, w, e, r, col, o = .72, deep = false) {
 }
 
 // a stretch of wall: stone below, boards above in two colours, and one thing in each bay of each floor.
+// base: so many floors keep the low colour and all above them take the high one; without it band counts the high ones from the top.
 // plan: letters repeated along the wall. w two windows, W wide window, s small window, b balcony with a door, B wide balcony, g shop glass on the ground floor, . nothing
 export function front(F, S, y0, lo, e, plan, hid = () => false, o = {}) {
-  const L = F.L, n = Math.max(1, Math.round((e - y0) / 3.05)), h = (e - y0) / n, foot = Math.min(y0 + S.foot, e - .4), hi = n > 2 ? y0 + (n - S.band) * h - .1 : 1e9, fine = S.fine !== false, top = o.top ?? null, bd = S.boards;
+  const L = F.L, n = Math.max(1, Math.round((e - y0) / 3.05)), h = (e - y0) / n, foot = Math.min(y0 + S.foot, e - .4), hi = S.base ? n > S.base ? y0 + S.base * h - .1 : 1e9 : n > 2 ? y0 + (n - S.band) * h - .1 : 1e9, fine = S.fine !== false, top = o.top ?? null, bd = S.boards;
   F.panel(0, L, lo, foot, S.stone, STONE, .06); if (hi > e) F.panel(0, L, foot, e, S.low, bd, 0, e + .1); else { F.panel(0, L, foot, hi, S.low, bd); F.panel(0, L, hi, e, S.high, bd, .03, e + .1); F.box(0, L, hi - .13, hi + .13, 0, .12, S.trim); }
   if (S.foot > 1.5) F.box(0, L, foot - .12, foot + .12, .02, .18, S.trim); if (!plan) return; for (const x of [0, L - .2]) F.box(x, x + .2, foot, e, 0, .07, S.trim);
   const N = Math.max(1, Math.round(L / S.bay)), bw = L / N, cols = plan.length > N ? plan.slice((plan.length - N) >> 1) : plan;
@@ -83,8 +84,9 @@ export function measured(b) {
 // far from the runs a wing is only walls with painted windows and a roof
 export function plain(B, w, S, W, lo) {
   for (const q of W) {
-    const A = new Plan(B, q.o, [q.o[0] + q.x, q.o[1] + q.z]), { s0, s1, t0, t1, m, e0, e1, r } = q, flat = r - Math.min(e0, e1) < .35; A.face(s0, t1, s1, t1).panel(0, s1 - s0, lo, e1, S.low, HOUSE); A.face(s1, t0, s0, t0).panel(0, s1 - s0, lo, e0, S.low, HOUSE);
-    for (const [F, k, ea, eb] of [[A.face(s1, t1, s1, t0), t1 - m, e1, e0], [A.face(s0, t0, s0, t1), m - t0, e0, e1]]) { const e = Math.min(ea, eb); F.panel(0, F.L, lo, e, S.low, HOUSE); if (!flat) F.poly([[0, e], [F.L, e], [F.L, eb], [k, r - .1], [0, ea]], S.high, LAP); }
+    const A = new Plan(B, q.o, [q.o[0] + q.x, q.o[1] + q.z]), { s0, s1, t0, t1, m, e0, e1, r } = q, flat = r - Math.min(e0, e1) < .35;
+    const wall = (F, e) => { const n = Math.max(1, Math.round((e - lo - .95) / 3.05)), y = S.base && n > S.base ? lo + .95 + (e - lo - .95) / n * S.base : e; F.panel(0, F.L, lo, y, S.low, HOUSE); if (y < e) F.panel(0, F.L, y, e, S.high, HOUSE); }; wall(A.face(s0, t1, s1, t1), e1); wall(A.face(s1, t0, s0, t0), e0);
+    for (const [F, k, ea, eb] of [[A.face(s1, t1, s1, t0), t1 - m, e1, e0], [A.face(s0, t0, s0, t1), m - t0, e0, e1]]) { const e = Math.min(ea, eb); wall(F, e); if (!flat) F.poly([[0, e], [F.L, e], [F.L, eb], [k, r - .1], [0, ea]], S.high, LAP); }
     if (flat) { A.slab([[s0 - .4, t0 - .4, e0 + .1], [s1 + .4, t0 - .4, e0 + .1], [s1 + .4, t1 + .4, e0 + .1], [s0 - .4, t1 + .4, e0 + .1]], .4, S.trim, .25); continue; }
     const k0 = (r - e0) / Math.max(.5, m - t0), k1 = (r - e1) / Math.max(.5, t1 - m), v = .7; A.slab([[s0 - v, t0 - v, e0 - k0 * v], [s1 + v, t0 - v, e0 - k0 * v], [s1 + v, m, r], [s0 - v, m, r]], .3, S.roof, .28); A.slab([[s0 - v, t1 + v, e1 - k1 * v], [s1 + v, t1 + v, e1 - k1 * v], [s1 + v, m, r], [s0 - v, m, r]], .3, S.roof, .28);
   }

@@ -27,16 +27,18 @@ export function shed(b) {
   if (L > 13 || half > 5) return false; b.w = [[a * 1000, ...U.map(q => q * 10), ...V.map(q => q * 10), 26 + Math.min(half, 3) * 6.5, 26, 26, 50]]; return true;
 }
 
-export const town = ({ look = 'rockies', marks = [], own = {}, made = /$^/ } = {}) => at => {
+export const town = ({ look = 'rockies', marks = [], own = {}, made } = {}) => at => {
   const S0 = SETS[look].map(P), euro = look === 'alps' || look === 'ladin', M = marks.map(([n, o]) => [n, P(o), o]);
   return {
-    made: b => made.test(b.n ?? ''),
+    made: b => !!b.n && !!made?.test(b.n),
+    // the colour of a house that was not taken apart
+    tone: (cx, cz, A) => { const h = Math.abs(Math.round(cx * 7 + cz * 13)), q = S0[h % S0.length]; return A < 55 ? HUTS[h % 3] : h % (euro ? 4 : 2) ? q.low : q.high; },
     row(B, b, w, cx, cz, n, both) {
       const f = own[b.n]; if (f) { f(B, w, b); return true; } const h = Math.abs(Math.round(cx * 7 + cz * 13)), hut = !b.w?.length && shed(b); if (!b.w?.length) return false;
       const big = b.w.some(q => q[5] > 90 && q[2] - q[1] > 120), W = measured(b); let lo = 1e9; for (const [x, z] of b.p) lo = Math.min(lo, w.height(x, z)); const m = M.find(q => q[0].test(b.n ?? ''));
-      let S = euro ? { ...S0[h % S0.length], foot: .5, band: big ? 2 : 1, bay: big ? 4 : 3.7, plan: big ? ['b', 'wb', 'bb', 'bwb'][h % 4] : ['wb', 'w', 'bw'][h % 3], endPlan: big ? 'bWb' : 'wb', truss: false, ov: 1.35, end: 1.5 }
+      let S = euro ? { ...S0[h % S0.length], foot: .5, base: big && look === 'ladin' ? 2 : 1, bay: big ? 4 : 3.7, plan: big ? ['b', 'wb', 'bb', 'bwb'][h % 4] : ['wb', 'w', 'bw'][h % 3], endPlan: big ? 'bWb' : 'wb', truss: false, ov: 1.35, end: 1.5 }
         : { ...S0[h % S0.length], foot: big ? 3.1 : h % 3 ? .5 : 1.3, bay: big ? 4.4 : 3.9, plan: big ? ['wbw', 'wwb', 'bw', 'wbbw'][h % 4] : ['w', 'ws', 'W', 'wW'][h % 4], endPlan: big ? 'wbw' : 'ws', truss: big, ov: big ? 1 : .75, end: big ? .9 : .7, boards: h % 5 === 0 ? PANEL : LAP };
-      if (m) S = { ...S, ...m[1], ...Object.fromEntries(Object.entries(m[2]).filter(([, v]) => typeof v !== 'string' || !v.startsWith('#'))) }; else if (hut) S = { ...S, low: HUTS[h % 3], high: HUTS[h % 3], truss: false, foot: .3, ov: .5, end: .5, bay: 3, plan: 'w', endPlan: 's' }; else if (b.f > 110) { plain(B, w, S, W, lo - .6); return true; }
+      if (m) S = { ...S, ...m[1], ...Object.fromEntries(Object.entries(m[2]).filter(([, v]) => typeof v !== 'string' || !v.startsWith('#'))) }; else if (hut) S = { ...S, low: HUTS[h % 3], high: HUTS[h % 3], truss: false, foot: .3, ov: .5, end: .5, bay: 3, plan: 'w', endPlan: 's' }; else if (b.f > 110 || !w.mine.some(q => Math.hypot(q[0] - cx, q[1] - cz) < 300)) { plain(B, w, S, W, lo - .6); return true; } // in full only where the runs of this mountain pass
       const [near, far] = both(); lodge(near, w, S, W, lo + .35); plain(far, w, S, W, lo - .6); return true;
     },
   };

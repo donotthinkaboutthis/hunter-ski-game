@@ -43,6 +43,11 @@ def plain(n):
     n = re.sub(r'^Search Ski Areas, Lifts, and Runs ', '', re.sub(r'\s*\((closed|aka|high side|left|right|ap|down, over|helter|currently|sometimes|stillgelegt|itineraire)\b[^)]*\)', '', n, flags=re.I)); return re.sub(r'^(.*\w.*?) - (Upper|Middle|Lower)\b(.*)$', r'\2 \1\3', n).strip() or None
 
 
+def called(q):
+    """the name of a piece the map leaves without one, by where it starts"""
+    return next((n for n, tops in Q.get('called', ()) for x, z in tops if np.hypot(q[0] - x, q[1] - z) < 15), None)
+
+
 def inside(q, edge=14.):
     """the parts of a line that lie in the box"""
     from shapely.geometry import LineString, box
@@ -63,8 +68,8 @@ def trails(D):
         for q in inside(at(p)):
             if hh(q[0]) < hh(q[-1]): q = q[::-1]
             L = sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(q, q[1:])); fall = (hh(q[0]) - hh(q[-1])) / max(L, 1); groom = n in Q.get('groomed', ()) or gr not in WILD and n not in Q.get('bumps', ()) and t.get('piste:difficulty') not in ('freeride', 'extreme') and (d in ('easy', 'intermediate') or gr == 'classic' or euro and d == 'advanced')
-            o.append(dict(n=n, d=d, p=q, groom=groom, bumps=not groom and (n in Q.get('bumps', ()) or gr == 'mogul' or Q.get('moguls', .55) > dice(n) and d in ('advanced', 'expert') and gr != 'backcountry' and .24 < fall < .62 and L > 130)))
-    return o
+            o.append(dict(n=n or called(q[0]), d=d, p=q, groom=groom, bumps=not groom and (n in Q.get('bumps', ()) or gr == 'mogul' or Q.get('moguls', .55) > dice(n) and d in ('advanced', 'expert') and gr != 'backcountry' and .24 < fall < .62 and L > 130)))
+    return o + [dict(n=n, d=d, p=[list(map(float, v)) for v in p], groom=True, bumps=False) for n, d, p in Q.get('drawn', ())]  # a snow park the map has as an area only
 
 
 def paint(lines, width, scale=None):
@@ -139,9 +144,11 @@ def ten(n):
 def rock():
     """bare rock: cliffs too steep to hold snow, what the satellite saw dark where nothing grows, and the humps the wind keeps clean on the high ridges"""
     s = load('snow'); st, bu, can, gr = load('steep'), load('bulge'), load('canopy'), load('groom'); L = LINE[1]; ntree = 1 - smooth(.05, .3, nd.uniform_filter(can, 9)); sat = ten('mid_rock') * np.maximum(smooth(L - 160, L - 30, s), .75 * ntree * smooth(.35, .6, st)); r = np.random.default_rng(3); n = sum(nd.gaussian_filter(r.normal(size=s.shape).astype(np.float32), q * 3 / C) * q * 3.54 * k for q, k in ((1, .5), (3, .35), (9, .25)))
+    if Q['woods'] == 'east': save('rock', np.zeros_like(s, np.float32)); return  # a mountain of soil under trees
     high = smooth(L - 30, L + 210, s); wind = high * smooth(.6, 3.2, s - nd.gaussian_filter(s, 120 / C)) # crests stand above what lies round them
     a, b = Q.get('cliff', (.86, 1.22)); v = smooth(a, b, st + .10 * n) + smooth(.30, .80, sat * 1.25 + bu * .8 * high + .16 * n) * .95 + wind * smooth(.18, .75, bu * 1.5 + .22 * n + .15) * Q.get('wind', .9)
-    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); v = smooth(.18, .80, nd.gaussian_filter(v, .45)); save('rock', v.astype(np.float32)); print('  rock', v.mean().round(4), 'above the woods', v[s > L].mean().round(3) if (s > L).any() else '-')
+    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); own = cells(paint([t['p'] for t in trails(dem()) if not t['groom']], 13).astype(np.float32)); v *= 1 - .9 * smooth(.15, .85, nd.gaussian_filter(own, 1)) # nor along the line of an ungroomed run
+    v = smooth(.18, .80, nd.gaussian_filter(v, .45)); save('rock', v.astype(np.float32)); print('  rock', v.mean().round(4), 'above the woods', v[s > L].mean().round(3) if (s > L).any() else '-')
 
 
 def bands():
@@ -214,7 +221,7 @@ def centred(T, posts):
 
 def coded(q):
     """what a cell adds to the plane through its three neighbours, as two pictures of one byte each: a third of the size of plain heights"""
-    a = np.zeros((q.shape[0] + 1, q.shape[1] + 1), np.int64); a[1:, 1:] = q; r = a[1:, 1:] - a[1:, :-1] - a[:-1, 1:] + a[:-1, :-1]; r = np.where(r >= 0, 2 * r, -2 * r - 1) & 65535; return np.concatenate([r >> 8, r & 255]).astype('uint8')
+    a = np.zeros((q.shape[0] + 1, q.shape[1] + 1), np.int64); a[1:, 1:] = q; r = a[1:, 1:] - a[1:, :-1] - a[:-1, 1:] + a[:-1, :-1]; assert abs(r).max() < 32768, 'low is too far from the height of the north west corner'; r = np.where(r >= 0, 2 * r, -2 * r - 1) & 65535; return np.concatenate([r >> 8, r & 255]).astype('uint8')
 
 
 def grey(a, n, q=62): Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/{n}.webp', quality=q, method=6)
@@ -273,23 +280,30 @@ def files():
     ch = lambda x, z: np.asarray(chm[np.clip((z * 2).astype(int), 0, chm.shape[0] - 1), np.clip((x * 2).astype(int), 0, chm.shape[1] - 1)], np.float32) / 100
     def tops(x, z): return ch(x, z) + D[np.clip((z / R).astype(int), 0, NH - 1), np.clip((x / R).astype(int), 0, NW - 1)]
     area = lambda q: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))) / 2
-    for n, h, lv, q in buildings():
+    from scipy.spatial import cKDTree
+    houses = list(buildings()); mid = np.array([np.mean(q, 0) for *_, q in houses]).reshape(-1, 2); near = cKDTree(mid); alps = Q.get('woods') == 'alps'
+    for (n, h, lv, q), c in zip(houses, mid):
         q = q[:-1] if q[0] == q[-1] else q; A = area(q); far = min(float(away[min(away.shape[0] - 1, int(p[1] / S)), min(away.shape[1] - 1, int(p[0] / S))]) for p in q)
         if A < 9 or far > Q.get('town', 900) or far > 300 and A < 60: continue
-        b = [int(min(p[0] for p in q) * 2), int(min(p[1] for p in q) * 2), int(max(p[0] for p in q) * 2) + 2, int(max(p[1] for p in q) * 2) + 2]; m = Image.new('L', (b[2] - b[0], b[3] - b[1])); ImageDraw.Draw(m).polygon([(x * 2 - b[0], z * 2 - b[1]) for x, z in q], fill=1); v = np.asarray(chm[b[1]:b[3], b[0]:b[2]], np.float32)[np.asarray(m)[:chm.shape[0] - b[1], :chm.shape[1] - b[0]] > 0] / 100
+        b = [int(min(p[0] for p in q) * 2), int(min(p[1] for p in q) * 2), int(max(p[0] for p in q) * 2) + 2, int(max(p[1] for p in q) * 2) + 2]; m = Image.new('L', (b[2] - b[0], b[3] - b[1])); ImageDraw.Draw(m).polygon([(x * 2 - b[0], z * 2 - b[1]) for x, z in q], fill=1); on = np.asarray(m)[:chm.shape[0] - b[1], :chm.shape[1] - b[0]] > 0; v = np.asarray(chm[b[1]:b[3], b[0]:b[2]], np.float32)[on] / 100
         if len(v) < 30: continue
-        top, eave = np.percentile(v, 92), np.percentile(v, 22); new = not laser or np.median(v) < 2.2 or top > 60
-        if new: top = float(h or 0) or (3.1 * lv + 1.5 if lv else 3.2 if A < 25 else 5. if A < 70 else 7.5 if A < 260 else 10.5 if A < 700 else 12.); eave = top * .62
-        y = round(min(hh(p) for p in q), 1); B = dict(n=n, h=round(float(min(top, 60)), 1), e=round(float(np.clip(eave, 2.2, 50)), 1), y=y, p=r1(q)); J['buildings'].append(B)
+        y = round(min(hh(p) for p in q), 1); up = max(hh(p) for p in q) - y; new = not laser or np.median(v) < 2.2 or np.percentile(v, 92) > 60
+        j, i = np.nonzero(on); v = v + np.asarray(D[np.minimum(((j + b[1]) / 2 / R).astype(int), NH - 1), np.minimum(((i + b[0]) / 2 / R).astype(int), NW - 1)], np.float32) - y  # the roof above the foot of the house, not above the slope beside it
+        top, eave = max(np.percentile(v, 92), up + 1.7 if A > 500 or len(q) > 8 else (up + 1.2) / .62), np.percentile(v, 22)
+        if new:
+            # where no laser saw the roof its height is a guess from the size of the house, taller in a town than on the mountain
+            town = len(near.query_ball_point(c, 160)) > 12; size = np.searchsorted([25, 70, 160, 300, 700], A); top = float(h or 0) or (3.1 * lv + 1.5 if lv else (3.2, 5.2, 8.4, 10.2, 13., 15.)[size] if town else (3.2, 5., 7., 8.5, 9.5, 11.)[size])
+            top = max(top, up + 3 if A > 500 or len(q) > 8 else (up + 2.5) / .62); eave = top * .62  # on a slope the side to the hill still shows a floor
+        B = dict(n=n, h=round(float(min(top, 60)), 1), e=round(float(np.clip(eave, 2.2, 50)), 1), y=y, p=r1(q)); J['buildings'].append(B)
         if far > 260 or A < 55: continue
         # wings of the houses near the slopes in tenths of a metre: direction in thousandths, from and to along the ridge, from and to across, ridge and both eaves above y, place of the ridge in hundredths
-        B['f'] = round(far); B['w'] = []; done[0] += 1; flat = (lambda x, z: np.full(x.shape, y + top, np.float32)) if new else tops
+        B['f'] = round(far); B['w'] = []; done[0] += 1; least = max(1.8, up + 1.2); flat = (lambda x, z: np.full(x.shape, y + top, np.float32)) if new else tops
         for a, s0, s1, t0, t1, k, r, g, m, L in wings(np.array(q), flat):
-            if new: k = 's' if s1 - s0 > t1 - t0 else 't'; g = .55; m = .5; r = y + top
+            if new: k = 's' if s1 - s0 > t1 - t0 else 't'; g = .44 if alps else .55; m = .5; r = y + max(top, up + 2.7 + g * m * min(s1 - s0, t1 - t0))
             if k == 't': a += np.pi / 2; s0, s1, t0, t1, m = t0, t1, -s1, -s0, 1 - m
             u = q[0][0] * np.cos(a) + q[0][1] * np.sin(a); w = q[0][1] * np.cos(a) - q[0][0] * np.sin(a); W1 = t1 - t0; g = min(g, 1.25)
             if r - y < 2.2: continue
-            B['w'].append([round(a * 1000)] + [round(float(f) * 10) for f in (s0 - u, s1 - u, t0 - w, t1 - w, r - y, max(1.8, r - g * m * W1 - y), max(1.8, r - g * (1 - m) * W1 - y))] + [round(m * 100)]); done[1] += 1
+            r = max(r, y + least); B['w'].append([round(a * 1000)] + [round(float(f) * 10) for f in (s0 - u, s1 - u, t0 - w, t1 - w, r - y, max(least, r - g * m * W1 - y), max(least, r - g * (1 - m) * W1 - y))] + [round(m * 100)]); done[1] += 1
     J['friends'], J['base'] = people(J, hh); print('  base', J['base'], 'groups', len(J['friends']))
     for b in J['buildings']:
         if not b['n']: del b['n']

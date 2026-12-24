@@ -12,7 +12,7 @@ for key in sys.argv[1:]:
         if not at: return m[0]
         i = at[int(k) - 1]; new = T[i]['n']; k = 1 + sum(T[j]['n'] == new for j in range(i)); new += f'#{k}' if k > 1 else ''; return f'"{new}"' if "'" in new else f"'{new}'"
 
-    for t in T: t['n'] = name(t['n'])
+    for t in T: t['n'] = name(t['n']) or G.called(t['p'][0]) or ''
     for part in ('bowls', 'lifts'):
         for b in J.get(part) or []:
             if isinstance(b, dict) and b.get('n'): b['n'] = name(b['n'])

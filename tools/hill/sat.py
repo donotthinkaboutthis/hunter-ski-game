@@ -1,6 +1,7 @@
 """A clear winter picture of the land round one mountain from Sentinel-2 (level 2A, COGs on AWS): bands B02 B03 B04 B08 at 10 m for the inner square and at
 50 m for the outer one, as <work>/<key>/sat_<mid|far>.npy, and the sun of that day in scene.json.
-usage: python3 tools/hill/sat.py <key> [list | YYYYMMDD]"""
+A mountain whose trees were white with new snow that day has a second day, green, that shows which of them keep their needles: <work>/<key>/green_*.npy.
+usage: python3 tools/hill/sat.py <key> [list | YYYYMMDD | green]"""
 import concurrent.futures as cf, json, os, re, sys, time, urllib.request
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,11 +47,11 @@ def main(key, how=None):
     score = lambda r: r['cloud'] + r['empty'] * .8 + r['dark'] + max(0, 90 - r['snow']) * .2 + max(0, 30 - (r['el'] or 0)) * .6 + (6 if r['day'][4:6] in ('03', '09') and int(r['day'][6:]) > 14 else 0)
     L = sorted(R[first], key=score)
     if how == 'list': print(first, 'core', core, 'all', list(S)); [print(round(score(r), 1), r['day'], r['n'], 'cloud', round(r['cloud'], 1), 'empty', round(r['empty'], 1), 'snow', round(r['snow'], 1), 'sun', round(r['az']), round(r['el'], 1), r['off'], r['base']) for r in L[:14]]; return
-    day = how or q.get('sat') or L[0]['day']; use = {}
+    tag = 'green' if how == 'green' else 'sat'; day = q['green'] if how == 'green' else how or q.get('sat') or L[0]['day']; use = {}
     for s in S:
         same = [r for r in R[s] if r['day'] == day]; best = sorted(same or R[s], key=score); alt = sorted(R[s], key=score); r = best[0] if best and (score(best[0]) < 45 or not alt) else alt[0] if alt else None
         if r: use[s] = r
-    m = use[first]; json.dump(dict(day=day, az=m['az'], el=m['el'], use={s: r['n'] for s, r in use.items()}), open(f'{WORK}/{key}/scene.json', 'w')); print(key, day, 'sun', m['az'], m['el'], {s: (r['day'], round(r['cloud'], 1)) for s, r in use.items()}, flush=True)
+    m = use[first]; json.dump(dict(day=day, az=m['az'], el=m['el'], use={s: r['n'] for s, r in use.items()}), open(f'{WORK}/{key}/{"green" if how == "green" else "scene"}.json', 'w')); print(key, day, 'sun', m['az'], m['el'], {s: (r['day'], round(r['cloud'], 1)) for s, r in use.items()}, flush=True)
     import rasterio
     from rasterio.warp import Resampling, reproject
     def band(a):
@@ -66,7 +67,7 @@ def main(key, how=None):
         return b, nm, o
     for nm, how2 in ((MID, Resampling.cubic), (FAR, Resampling.average)):
         with cf.ThreadPoolExecutor(4) as ex: A = [o for _, _, o in ex.map(band, [(b, (nm, how2)) for b in BANDS])]
-        A = np.stack(A); print(nm, 'empty', np.isnan(A).mean().round(4), 'brightness', np.nanpercentile(A[:3].mean(0), [2, 25, 50, 75, 98]).round(), flush=True); np.save(f'{WORK}/{key}/sat_{nm}.npy', A.astype(np.float32))
+        A = np.stack(A); print(nm, 'empty', np.isnan(A).mean().round(4), 'brightness', np.nanpercentile(A[:3].mean(0), [2, 25, 50, 75, 98]).round(), flush=True); np.save(f'{WORK}/{key}/{tag}_{nm}.npy', A.astype(np.float32))
 
 
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
