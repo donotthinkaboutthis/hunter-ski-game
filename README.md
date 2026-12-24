@@ -24,7 +24,8 @@ Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=
 | Backflip / frontflip | Z / X | Left stick back / forward in the air |
 | Paintball gun out or away | G | D-pad up |
 | Aim and fire | Mouse and click, or F | Right stick, RT. While the gun is out, tuck with the left stick |
-| Goggle view | C | Y |
+| Close, far or goggle view | C | Y |
+| Look behind | Hold B | Hold the right stick in, or D-pad down |
 | Ride back up and restart | R | View |
 | Pause, with options, help and tips | Esc | Menu |
 | Sound on or off | M | |
