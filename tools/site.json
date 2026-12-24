@@ -5,5 +5,9 @@
  {"key": "snowbird", "slug": "snowbird", "id": "snowbird", "place": "Utah", "runs": 9, "drop": 2820, "alt": "Skiing down Regulator Johnson in the Snowbird game, with a wall of rocky peaks across the canyon"},
  {"key": "jacksonhole", "slug": "jackson-hole", "id": "jackson-hole", "place": "Wyoming", "runs": 8, "drop": 4010, "alt": "Skiing down Gros Ventre in the Jackson Hole game, high above the wide white valley"},
  {"key": "deervalley", "slug": "deer-valley", "id": "deer-valley", "place": "Utah", "runs": 9, "drop": 2740, "alt": "Skiing down Mayflower Bowl in the Deer Valley game, with a wooded ridge and white hills ahead"},
- {"key": "lakelouise", "slug": "lake-louise", "id": "lake-louise", "place": "Alberta", "runs": 9, "drop": 2800, "alt": "Skiing down Wiwaxy in the Lake Louise game, with Mount Temple across the Bow Valley"}
+ {"key": "lakelouise", "slug": "lake-louise", "id": "lake-louise", "place": "Alberta", "runs": 9, "drop": 2800, "alt": "Skiing down Wiwaxy in the Lake Louise game, with Mount Temple across the Bow Valley"},
+ {"key": "whistler", "slug": "whistler", "id": "whistler", "place": "British Columbia", "runs": 9, "drop": 4970, "alt": "Skiing down Burnt Stew Trail in the Whistler Blackcomb game, with Blackcomb across the valley"},
+ {"key": "heavenly", "slug": "heavenly", "id": "heavenly", "place": "California and Nevada", "runs": 9, "drop": 1970, "alt": "Skiing the moguls of Ellie’s in the Heavenly game, high above Lake Tahoe"},
+ {"key": "palisades", "slug": "palisades-tahoe", "id": "palisades-tahoe", "place": "California", "runs": 9, "drop": 1790, "alt": "Skiing down Werner’s Schuss in the Palisades Tahoe game, with KT-22 on the left and white mountains ahead"},
+ {"key": "bigsky", "slug": "big-sky", "id": "big-sky", "place": "Montana", "runs": 9, "drop": 3430, "alt": "Skiing out of the Big Couloir in the Big Sky game, with the tram station and the Gallatin Range ahead"}
 ]

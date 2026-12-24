@@ -51,10 +51,10 @@ for q in LIST:
     shutil.rmtree(out, ignore_errors=True); os.makedirs(out); open(f'{out}/index.html', 'w', encoding='utf-8').write(page); q['name'], q['about'] = t['name'], t['about']
 
 # the cards of the page with all mountains, by name
-def card(q):
+def card(q, i):
     more = [q] + q.get('near', []) if q.get('id') else q.get('near', []); facts = f"{q['runs']} runs, up to {q['drop']:,} ft down" if q.get('runs') else ''
     return f'''      <li class="game-card">
-        <a class="game-shot" href="/explore/{q['slug']}/" tabindex="-1" aria-hidden="true"><img src="/img/play-{q['slug']}-s.webp" alt="" width="800" height="450" loading="lazy"></a>
+        <a class="game-shot" href="/explore/{q['slug']}/" tabindex="-1" aria-hidden="true"><img src="/img/play-{q['slug']}-s.webp" alt="" width="800" height="450"{'' if i < 6 else ' loading="lazy"'}></a>
         <div class="game-text"><h2><a href="/explore/{q['slug']}/">{esc(q['name'])}</a></h2><p>{esc(q['place'])}</p><p class="note">{facts}</p>
           <p class="game-links"><a class="btn-dark" href="/explore/{q['slug']}/" aria-label="Play {esc(q['name'])}">Play</a>{''.join(f'<a href="/resort?id={n["id"]}">{esc(n["name"]) + " details" if n is not q else "Mountain details"}</a>' for n in more)}</p></div>
       </li>'''
@@ -62,7 +62,7 @@ def card(q):
 
 LIST.sort(key=lambda q: q['name']); f = os.path.join(site, 'explore', 'index.html')
 if os.path.exists(f):
-    s = open(f, encoding='utf-8').read(); s, n = re.subn(r'(<!-- cards[^>]*-->).*?( *<!-- end of cards -->)', lambda m: m[1] + '\n' + '\n'.join(card(q) for q in LIST) + '\n' + m[2], s, flags=re.S); assert n == 1; open(f, 'w', encoding='utf-8').write(s)
+    s = open(f, encoding='utf-8').read(); s, n = re.subn(r'(<!-- cards[^>]*-->).*?( *<!-- end of cards -->)', lambda m: m[1] + '\n' + '\n'.join(card(q, i) for i, q in enumerate(LIST)) + '\n' + m[2], s, flags=re.S); assert n == 1; open(f, 'w', encoding='utf-8').write(s)
 by = {n['id']: dict(url=f"/explore/{q['slug']}/", shot=f"/img/play-{q['slug']}.webp", name=q['name'], alt=q.get('alt', f"Skiing in the {q['name']} game")) for q in LIST for n in ([q] if q.get('id') else []) + q.get('near', [])}
 open(os.path.join(site, 'games.js'), 'w', encoding='utf-8').write('// Mountains that can be skied in the browser, by the id of their detail page. Written by tools/site.py of the hunter-ski-game repo, so change it there.\nexport const GAMES = {\n' + ''.join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in sorted(by.items())) + '};\n')
 size = lambda p: sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(p) for f in fs) / 1e6; print(len(LIST), 'mountains,', round(size(game), 1), 'MB in', game)

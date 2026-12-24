@@ -27,7 +27,7 @@ export const M = hill({
     park('Swifty Park', [440, 613], [['medium', 442, -9.6], ['medium', 446, 11.5], ['kink', 490, -5.5, 12], ['wide', 491, 5.5, 9], ['small', 516, -7.6], ['medium', 546, -11.5], ['medium', 550, 11.5], ['tube', 594, -5.5, 9], ['box', 595, 5.5, 8]]),
     park('Swifty Park', [613, 719], [['small', 620, -7.6], ['medium', 650, -7.6], ['medium', 654, 11.5], ['rail', 698, -5.5, 11], ['flatdown', 699, 5.5, 11]]),
   ],
-  first: 'Crazy Horse',
+  first: 'Broken Heart',
   tints: { other: '#3f4a55', pad: '#1f4a78' },
   town: { look: 'rockies' },
 });
