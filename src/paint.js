@@ -2,17 +2,17 @@
 // who go down when they are hit. Nothing of this shows until the marker is taken out.
 import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
-import { clamp, lerp, smooth } from './world.js';
+import { M, clamp, lerp, smooth } from './world.js';
 import { Builder, lin } from './build.js';
 import { V } from './rider.js';
 import { Doll, WAYS, way } from './doll.js';
 
-const SPEED = 88, G = 9.81, BALLS = 40, SPLATS = 240, REACH = 210, DOLLS = 14;
+const SPEED = 88, G = 9.81, DRAG = .22, BALLS = 40, SPLATS = 240, REACH = 210, SEEK = 115, DOLLS = 14;
 export const PAINT = ['#ff5a00', '#00a8ff', '#6fd000', '#ff1f8f', '#ffc400', '#8a3cff'].map(lin);
 
 export class Paint {
   constructor(world, people, crowd, spray) {
-    Object.assign(this, { w: world, p: people, crowd, spray, on: false, out: false, up: 0, kick: 0, cool: 0, hits: 0, shots: 0, best: 0, balls: [], next: 0, lock: null, aim: V(0, 0, 1), said: [], group: new THREE.Group() }); this.build();
+    Object.assign(this, { w: world, p: people, crowd, spray, on: false, out: false, up: 0, kick: 0, cool: 0, hits: 0, shots: 0, best: 0, balls: [], next: 0, lock: null, mine: null, lost: 0, wait: 0, aim: V(0, 0, 1), said: [], group: new THREE.Group() }); this.build();
   }
   build() {
     // the marker points along +z, the hand is at the middle
@@ -38,14 +38,35 @@ export class Paint {
   }
   // take it out or put it away
   draw(out) { this.out = out; if (out) this.on = true; }
-  reset() { this.hits = this.shots = this.best = 0; this.balls.length = 0; this.up = this.out ? this.up : 0; }
+  reset() { this.hits = this.shots = this.best = 0; this.mine = null; this.balls.length = 0; this.up = this.out ? this.up : 0; }
   // everybody who can be hit: x, y, z, how fast, and whether they are in the air
   targets(eye, reach) { const o = []; for (const a of this.crowd.a) { if (a.doll || a.d > reach + 20) continue; const r = a.r, up = a.fly || r.rail; o.push({ a, x: r.x, y: up ? a.y : this.w.height(r.x, r.z), z: r.z, vx: r.vx, vy: a.fly ? a.fly.vy : (a.g?.x ?? 0) * r.vx + (a.g?.z ?? 0) * r.vz, vz: r.vz, air: !!a.fly, low: r.sit > .5 }); } for (const a of this.crowd.still) if (!a.doll && Math.abs(a.x - eye.x) + Math.abs(a.z - eye.z) < reach * 1.4) o.push({ a, x: a.x, y: a.y, z: a.z, vx: 0, vy: 0, vz: 0, still: true }); return o; }
   // the line of sight through a point of the picture, and the rider closest to it
   sight(cam, mx, my, r, wide) {
-    this.easy = wide > .05;     const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), list = this.targets(o, REACH); let best = null, score = wide; for (const t of list) { const q = V(t.x, t.y + (t.low ? .5 : 1.05), t.z), v = q.clone().sub(o), L = v.length(); if (L > REACH || L < 2) continue; const a = Math.acos(clamp(v.dot(d) / L, -1, 1)), s = Math.max(0, a - .5 / L) + L * 1e-4; if (s < score && this.clear(o, q)) { score = s; best = { ...t, q, L }; } } this.lock = best;
-    // where the ball should go: at the rider, led by its time of flight, or at whatever is in the way
-    let P = best?.q; if (!P) { let s = 3; for (; s < REACH; s += 1.5 + s * .02) if (o.y + d.y * s < this.w.height(o.x + d.x * s, o.z + d.z * s)) break; P = o.clone().addScaledVector(d, s); } const m = this.muzzle(r), n = V(); let T = P.distanceTo(m) / SPEED; for (let i = 0; i < 4; i++) { n.copy(P).sub(m); n.x += ((best?.vx ?? 0) - r.vx) * T; n.y += ((best?.vy ?? 0) - r.vy) * T + (best?.air ? 0 : .5 * G * T * T); n.z += ((best?.vz ?? 0) - r.vz) * T; T = n.length() / SPEED; } this.aim.copy(n.normalize()); return best;
+    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), list = this.targets(o, REACH); let best = null, score = wide; for (const t of list) { const q = V(t.x, t.y + (t.low ? .5 : 1.05), t.z), v = q.clone().sub(o), L = v.length(); if (L > REACH || L < 2) continue; const a = Math.acos(clamp(v.dot(d) / L, -1, 1)), s = Math.max(0, a - .5 / L) + L * 1e-4; if (s < score && this.clear(o, q)) { score = s; best = { ...t, q, L }; } }
+    this.easy = wide > .05; this.auto = false; return this.point(best, o, d, r);
+  }
+  // nothing to aim with: the marker finds the closest rider in the picture by itself, one in the middle before one at the side, and only where a ball
+  // gets through. It stays with that rider until another is much closer, so that the box does not jump about
+  seek(cam, mx, my, r, dt) {
+    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), m = this.muzzle(r), v = V(), list = []; for (const t of this.targets(o, SEEK)) { t.q = V(t.x, t.y + (t.low ? .5 : 1.05), t.z); t.L = t.q.distanceTo(o); const mine = t.a === this.mine; if (t.L > SEEK * (mine ? 1.1 : 1) || t.L < 3) continue; v.copy(t.q).project(cam); const e = mine ? 1.04 : .94; if (v.z > 1 || Math.abs(v.x) > e || Math.abs(v.y) > e) continue; t.s = t.L * (1 + 1.1 * Math.acos(clamp(t.q.clone().sub(o).dot(d) / t.L, -1, 1))) * (mine ? .6 : 1); list.push(t); }
+    let t = list.find(t => t.a === this.mine); this.wait -= dt; if (this.wait <= 0 || !t && this.mine) { this.wait = .1; this.lost = t ? this.lost + .1 : 1; list.sort((a, b) => a.s - b.s); t = list.slice(0, 7).find(q => { const ok = this.through(m, q, r); if (q.a === this.mine) { if (ok) this.lost = 0; return this.lost < .3; } return ok; }) ?? null; if (t?.a !== this.mine) this.lost = 0; this.mine = t?.a ?? null; }
+    this.easy = this.auto = true; return this.point(t ?? null, o, d, r);
+  }
+  // turn the marker so that the ball meets the rider, or whatever lies behind the middle of the ring
+  point(t, o, d, r) {
+    this.lock = t; let P = t?.q; if (!P) { let s = 3; for (; s < REACH; s += 1.5 + s * .02) if (o.y + d.y * s < this.w.height(o.x + d.x * s, o.z + d.z * s)) break; P = o.clone().addScaledVector(d, s); } this.lead(this.muzzle(r), t, P, r, this.aim); return t;
+  }
+  // which way a ball has to leave to get to P, or to where the rider will be by then: thrown along with the player's own speed, slowed by the air and
+  // pulled down. Returns how long it flies
+  lead(m, t, P, r, n) {
+    const p = P.clone(); let T = 0, E = 0; for (let i = 0; i < 6; i++) { if (t && !t.still) this.crowd.ahead(t.a, T, p).y += P.y - t.y; n.copy(p).sub(m); n.x -= r.vx * E; n.y += G / DRAG * (T - E) - r.vy * E; n.z -= r.vz * E; E = Math.min(3.2, n.length() / SPEED); T = -Math.log(1 - DRAG * E) / DRAG; } n.normalize(); this.end = p; return T;
+  }
+  // does the ball get there, or is there snow, a trunk, a post or the branches of a spruce in between?
+  through(m, t, r) {
+    const w = this.w, T = this.lead(m, t, t.q, r, V()), b = this.end, L = Math.hypot(b.x - m.x, b.z - m.z), dx = (b.x - m.x) / L, dz = (b.z - m.z) / L, o = this.near ??= []; for (let s = 2; s < L - 1; s += 3) {
+      const k = s / L, x = m.x + dx * s, z = m.z + dz * s, y = lerp(m.y, b.y, k) + .5 * G * T * T * k * (1 - k); if (y < w.height(x, z) + .15) return false;
+      for (const [ox, oz, rad, kind, id] of w.obstacles(x, z, 2.2, o)) { const u = (ox - m.x) * dx + (oz - m.z) * dz; if (u < .5 || u > L - .5 || Math.abs((ox - m.x) * dz - (oz - m.z) * dx) > (kind === 'tree' ? Math.max(rad + .1, M.woods[w.tree.k[id]].leaf ? 0 : .13 * (w.tree.y[id] + w.tree.h[id] - y)) : rad + .1)) continue; if (y < (kind === 'tree' ? w.tree.y[id] + w.tree.h[id] : w.height(ox, oz) + 6)) return false; } } return true;
   }
   clear(a, b) { const w = this.w; for (let k = .08; k < .95; k += .07) { const x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k); if (y < w.height(x, z)) return false; } return true; }
   muzzle(r) { return this.up > .5 && this.gun.visible ? V(0, .056, .475).applyMatrix4(this.gun.matrix) : V(r.x, r.y + 1.25, r.z); }
@@ -55,11 +76,11 @@ export class Paint {
     const z = this.aim.clone().multiplyScalar(k).addScaledVector(F, 1 - k * .6).addScaledVector(Y, .035 * this.kick - .5 * (1 - k)).normalize(), x = Y.clone().cross(z).normalize(), y = z.clone().cross(x); this.gun.matrix.makeBasis(x, y, z).setPosition(p); this.gun.matrixWorldNeedsUpdate = true; this.hand.matrix.copy(this.gun.matrix); this.hand.matrixWorldNeedsUpdate = true; this.hand.visible = this.up > .02; this.shadow.visible = false;
   }
   fire(r) {
-    if (!this.out || this.up < .8 || this.cool > 0 || r.state !== 'ride' || r.tumble > 0) return false; this.cool = .15; this.kick = 1; this.shots++; const m = this.muzzle(r), j = () => (Math.random() - .5) * .006, d = this.aim.clone().add(V(j(), j(), j())).normalize(), c = this.next = (this.next + 1) % PAINT.length; if (this.balls.length >= BALLS) this.balls.shift(); this.balls.push({ p: m, v: d.multiplyScalar(SPEED).add(V(r.vx, r.vy, r.vz)), t: 0, c, from: m.clone(), help: this.easy ? .52 : .36 }); this.spray.drops(m, V(r.vx, r.vy, r.vz).addScaledVector(this.aim, 5), null, 5, .8, .07); return true;
+    if (!this.out || this.up < .8 || this.cool > 0 || r.state !== 'ride' || r.tumble > 0) return false; this.cool = .15; this.kick = 1; this.shots++; const m = this.muzzle(r), j = () => (Math.random() - .5) * .006, d = this.aim.clone().add(V(j(), j(), j())).normalize(), c = this.next = (this.next + 1) % PAINT.length; if (this.balls.length >= BALLS) this.balls.shift(); this.balls.push({ p: m, v: d.multiplyScalar(SPEED).add(V(r.vx, r.vy, r.vz)), t: 0, c, from: m.clone(), help: this.auto ? .55 + .005 * (this.lock?.L ?? 0) : this.easy ? .52 : .36 }); this.spray.drops(m, V(r.vx, r.vy, r.vz).addScaledVector(this.aim, 5), null, 5, .8, .07); return true;
   }
   splat(p, n, size, c) { const S = this.S, i = this.sn = ((this.sn ?? -1) + 1) % SPLATS, q = PAINT[c]; S.aP.array.set([p.x, p.y, p.z, size], i * 4); S.aN.array.set([n.x, n.y, n.z, Math.random()], i * 4); S.aK.array.set([...q, 0], i * 4); S.g.instanceCount = Math.min(SPLATS, Math.max(S.g.instanceCount, i + 1)); S.aP.needsUpdate = S.aN.needsUpdate = S.aK.needsUpdate = true; }
   update(dt, r, fig) {
-    this.fig = fig; this.cool -= dt; this.kick *= Math.exp(-dt * 16); const want = this.out && r.tumble <= 0 && r.state === 'ride' ? 1 : 0; this.up = clamp(this.up + (want ? dt : -dt) / .25, 0, 1); fig.gun = smooth(0, 1, this.up); fig.aim.copy(this.aim); this.gun.visible = this.shadow.visible = this.up > .05; this.hand.visible = false;
+    this.fig = fig; this.cool -= dt; this.kick *= Math.exp(-dt * 16); const want = this.out && r.tumble <= 0 && r.state === 'ride' ? 1 : 0; this.up = clamp(this.up + (want ? dt : -dt) / .25, 0, 1); fig.gun = smooth(0, 1, this.up); if (this.auto) fig.aim.lerp(this.aim, 1 - Math.exp(-dt * 18)).normalize(); else fig.aim.copy(this.aim); this.gun.visible = this.shadow.visible = this.up > .05; this.hand.visible = false;
     if (this.gun.visible && fig.now) { const z = fig.aim.clone(), x = V(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), h = fig.now.wr[0].clone().addScaledVector(z, .075 - .05 * this.kick).addScaledVector(y, .035 + .015 * this.kick); this.gun.matrix.makeBasis(x, y, z).setPosition(h).multiply(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12)); this.gun.matrixWorldNeedsUpdate = true; this.shadow.matrix.copy(this.gun.matrix); this.shadow.matrixWorldNeedsUpdate = true; }
     if (dt <= 0) return; const list = this.balls.length ? this.targets(r, 260) : null; this.balls = this.balls.filter(b => this.fly(b, dt, list)); const B = this.B; this.balls.forEach((b, i) => { B.aP.array.set([b.p.x, b.p.y, b.p.z, 0], i * 4); B.aV.array.set([(b.v.x - r.vx) * .011, (b.v.y - r.vy) * .011, (b.v.z - r.vz) * .011, 0], i * 4); B.aK.array.set([...PAINT[b.c], 0], i * 4); }); B.g.instanceCount = this.balls.length; if (this.balls.length) B.aP.needsUpdate = B.aV.needsUpdate = B.aK.needsUpdate = true;
     for (const a of this.down()) a.doll.step(dt);
@@ -67,12 +88,12 @@ export class Paint {
   down() { const o = []; for (const a of this.crowd.a) if (a.doll) o.push(a); for (const a of this.crowd.still) if (a.doll) o.push(a); return o; }
   // one ball for one frame: does the piece of its path meet a person, a trunk or the snow?
   fly(b, dt, list) {
-    const w = this.w, a = b.p.clone(), v = b.v; b.t += dt; v.y -= G * dt; v.multiplyScalar(1 - .22 * dt); b.p.addScaledVector(v, dt); const e = b.p, dx = e.x - a.x, dz = e.z - a.z, L2 = dx * dx + dz * dz || 1; let u1 = 1, hit = null;
+    const w = this.w, a = b.p.clone(), v = b.v; b.t += dt; v.y -= G * dt / 2; v.multiplyScalar(1 - DRAG * dt / 2); b.p.addScaledVector(v, dt); v.y -= G * dt / 2; v.multiplyScalar(1 - DRAG * dt / 2); const e = b.p, dx = e.x - a.x, dz = e.z - a.z, L2 = dx * dx + dz * dz || 1; let u1 = 1, hit = null;
     for (const t of list) { const mx = t.x + t.vx * dt * 0, mz = t.z, u = clamp(((mx - a.x) * dx + (mz - a.z) * dz) / L2, 0, 1), y = lerp(a.y, e.y, u) - t.y; if (Math.hypot(a.x + dx * u - mx, a.z + dz * u - mz) < b.help && y > 0 && y < (t.low ? 1.15 : 1.86) && u < u1 && !t.a.doll) { u1 = u; hit = t; } }
     const at = a.clone().lerp(e, u1); if (hit) { this.strike(hit, at, b); return false; }
     for (const [ox, oz, rad, kind, id] of w.obstacles((a.x + e.x) / 2, (a.z + e.z) / 2, 2.4, [])) { const u = clamp(((ox - a.x) * dx + (oz - a.z) * dz) / L2, 0, 1), px = a.x + dx * u, pz = a.z + dz * u, y = lerp(a.y, e.y, u), D = Math.hypot(px - ox, pz - oz), top = kind === 'tree' ? w.tree.y[id] + w.tree.h[id] : w.height(ox, oz) + 6; if (y > top) continue; if (D < rad + .05) { const n = V(a.x - ox, 0, a.z - oz).normalize(), q = V(ox + n.x * (rad + .02), y, oz + n.z * (rad + .02)); this.splat(q, n, .10 + .05 * Math.random(), b.c); this.burst(q, v, b.c, 16); this.said.push({ type: 'splat', far: q.distanceTo(b.from) }); return false; } }
     if (e.y < w.height(e.x, e.z)) { let lo = 0, hi = 1; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2, q = a.clone().lerp(e, m); q.y < w.height(q.x, q.z) ? hi = m : lo = m; } const q = a.clone().lerp(e, hi), g = w.grad(q.x, q.z, .3, {}), n = V(-g.x, 1, -g.z).normalize(); q.y = w.height(q.x, q.z); this.splat(q, n, .13 + .09 * Math.random(), b.c); this.burst(q, v, b.c, 14); this.said.push({ type: 'splat', far: q.distanceTo(b.from) }); return false; }
-    return b.t < 3.2;
+    return b.t < 3.6;
   }
   burst(q, v, c, n) { this.spray.drops(q, V(v.x * -.02, 1, v.z * -.02), PAINT[c], n, 3, .26); }
   // paint on the jacket, and down they go
