@@ -33,7 +33,7 @@ def cloth(q,L,sd):
     v=lambda a,b,s:vn(np.stack([dx*a,y*b,dz*a],-1),s); bl=v(1.1,6,sd); wv=v(1.7,10,sd+1); f=.5+.5*np.sin(y*45+5.4*wv+2.4*bl+2.6*dx-1.3*dz); pat=ss(-.45,.35,v(1.5,9,sd+2))
     cr=1-np.abs(vn(np.stack([dx*2+.5*wv,y*12-2.6*dx,dz*2],-1),sd+3)); return .8*bl+jw*(.95*pat*(f*f-.38)+.75*(cr**3-.45))
 def cone(P,a,b,r1,r2,sx=1,sz=1,front=V(0,0,1),fold=0,sd=0,tube=False):
-    Y=nrm(b-a); L=np.linalg.norm(b-a); Z=nrm(front-Y*front.dot(Y)); X=np.cross(Y,Z); d=P-a; q=np.stack([d@X,d@Y,d@Z],-1); c=np.hypot(q[...,0]/sx,q[...,2]/sz); y=q[...,1]
+    Y=nrm(b-a); L=np.linalg.norm(b-a); front=V(0,1,0) if abs(front.dot(Y))>.999 else front; Z=nrm(front-Y*front.dot(Y)); X=np.cross(Y,Z); d=P-a; q=np.stack([d@X,d@Y,d@Z],-1); c=np.hypot(q[...,0]/sx,q[...,2]/sz); y=q[...,1]
     if tube: r=np.maximum(c-(r1+(r2-r1)*np.clip(y/L,0,1)),np.maximum(-y,y-L))*min(1,sx,sz)
     else:
         bb=np.clip((r1-r2)/L,-.98,.98); A=np.sqrt(1-bb*bb); k=-bb*c+A*y; r=np.where(k<0,np.hypot(c,y)-r1,np.where(k>A*L,np.hypot(c,y-L)-r2,c*A+y*bb-r1))*min(1,sx,sz)

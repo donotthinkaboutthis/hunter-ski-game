@@ -16,7 +16,7 @@ export class Ride {
   constructor(world) { this.w = world; this.kind = 'ski'; this.goofy = false; this.g = { x: 0, z: 0 }; this.obs = []; this.g2 = { x: 0, z: 0 }; this.reset(915, 1597, 0); }
   reset(x, z, yaw) {
     const w = this.w; Object.assign(this, { x, z, y: w.height(x, z), vx: 0, vy: 0, vz: 0, spd: 0, dir: yaw, yaw, steer: 0, lean: 0, tuck: 0, brake: 0, load: 0, air: false, airT: 0, est: 0, big: false, spin: 0, spinRate: 0, flip: 0, flipRate: 0, flipN: 0, flipDir: 0, grab: 0, grabT: 0, ground: 9, land: 0, tumble: 0, safe: 1, skid: 0, prevJump: false, popped: false, pop: 9,
-      sw: false, grabN: 'Indy', state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], chain: 0, gate: 0, gateT: 0, thrust: 0, firing: false, last: -99, rail: null, wait: 0, free: false, press: 0, pressing: false, spun: 0, swT: 0, style: 0, styleN: 'Shifty', styleT: 0, stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
+      sw: false, grabN: 'Indy', state: 'ready', clock: 0, top: 0, drop: 0, dist: 0, score: 0, falls: 0, near: 0, tricks: 0, bestAir: 0, bestTrick: null, hi: w.height(x, z), start: w.height(x, z), sink: .02, snow: w.snow(x, z), height: 0, events: [], chain: 0, gate: 0, gateT: 0, thrust: 0, firing: false, last: -99, rail: null, wait: 0, free: false, press: 0, pressing: false, spun: 0, swT: 0, kickT: 9, limp: false, style: 0, styleN: 'Shifty', styleT: 0, stuck: 0, flex: 0, flexV: 0, vyl: 0, edge: 0, n: [0, 1, 0], gload: 1, passed: new Set() });
     this.normal(); return this;
   }
   say(type, a, b, tone = 0) { this.events.push({ type, a, b, tone }); }
@@ -24,12 +24,12 @@ export class Ride {
   normal() { const g = this.w.grad(this.x, this.z, .45, this.g), l = 1 / Math.hypot(g.x, 1, g.z); this.tn = [-g.x * l, l, -g.z * l]; }
   step(inp) {
     const dt = DT; if (this.state === 'ready') { this.normal(); this.settle(inp, dt); return; }
-    if (this.state === 'ride') this.clock += dt;
+    if (this.state === 'ride') this.clock += dt; if (this.limp) return; this.kickT += dt;
     const live = this.state === 'ride' && this.tumble <= 0, i = live ? inp : { steer: 0, tuck: 0, brake: this.state === 'done' ? 1 : 0, jump: false, flip: 0, style: false }, butter = this.pressing || this.rail;
     this.steer += (i.steer - this.steer) * (1 - Math.exp(-dt * (Math.abs(i.steer) > Math.abs(this.steer) ? 7.5 : 10))); this.tuck += ((i.tuck && !i.brake ? 1 : 0) - this.tuck) * (1 - Math.exp(-dt * 6)); this.brake += ((butter ? 0 : i.brake) - this.brake) * (1 - Math.exp(-dt * 7));
     const ox = this.x, oz = this.z, oy = this.y;
     if (this.tumble > 0) { this.tumble -= dt; if (this.tumble <= 0) { this.safe = 1.2; this.spd = Math.max(this.spd, 1); } } if (this.safe > 0) this.safe -= dt;
-    this.jet(live && i.boost && !i.brake && !this.air && !this.rail, dt); this.wait -= dt; this.air ? this.fly(i, dt) : this.rail ? this.grind(i, dt) : this.glide(i, dt);
+    if (live && i.kick && !this.kicking && this.kickT > .72 && !this.rail) this.lash(); this.kicking = !!i.kick; this.jet(live && i.boost && !i.brake && !this.air && !this.rail, dt); this.wait -= dt; this.air ? this.fly(i, dt) : this.rail ? this.grind(i, dt) : this.glide(i, dt);
     if (!this.rail) this.hit(); this.prevJump = i.jump; this.pop += dt; this.ground += this.air ? 0 : dt;
     this.x = clamp(this.x, 12, W - 12); this.z = clamp(this.z, 12, H - 12);
     for (const b of this.w.park.turns) if ((ox - b.x) * b.dx + (oz - b.z) * b.dz < 0 && (this.x - b.x) * b.dx + (this.z - b.z) * b.dz >= 0) this.pass(b);
@@ -37,6 +37,11 @@ export class Ride {
   }
   // the rocket burns while it is held, on the snow only. A hop does not put it out
   jet(on, dt) { if (on && !this.firing && this.thrust < .15) this.say('boost'); this.firing = !!on; this.thrust += ((on ? 1 : 0) - this.thrust) * (1 - Math.exp(-dt * (on ? 14 : 7))); if (this.thrust < .001) this.thrust = 0; }
+  // a flying kick, off the snow if need be
+  lash() { this.kickT = 0; if (!this.air) { const v = Math.hypot(this.vx, this.vz), hs = Math.max(4.6, v + 1.3), g = this.w.grad(this.x, this.z, .8, {}), up = (g.x * Math.sin(this.dir) + g.z * Math.cos(this.dir)) * hs + 3; this.load = 0; this.leave(hs, up); this.big = false; this.popped = true; } this.say('kick'); }
+  // thrown about by something bigger: somebody else moves the body until it is up again
+  fling() { this.limp = true; this.tumble = 9; this.air = this.big = this.free = this.pressing = false; this.rail = null; this.spd = this.vx = this.vy = this.vz = this.thrust = this.load = this.grab = this.style = this.press = this.spin = this.flip = this.skid = this.edge = this.lean = 0; this.kickT = 9; }
+  getUp(x, z) { this.limp = false; this.tumble = 0; this.safe = 2.4; this.x = x; this.z = z; this.y = this.w.height(x, z); this.spd = 1.2; this.yaw = this.dir; this.steer = this.tuck = this.brake = 0; this.ground = 9; this.normal(); }
   glide(i, dt) {
     const w = this.w, g = w.grad(this.x, this.z, .45, this.g), sn = this.snow = w.snow(this.x, this.z), sd = Math.sin(this.dir), cd = Math.cos(this.dir), sl = g.x * sd + g.z * cd, c = 1 / Math.sqrt(1 + sl * sl);
     this.normal(); const v = this.spd, brd = this.kind === 'board', steep = Math.hypot(g.x, g.z), ice = this.ice = sn.groom * smooth(.30, .62, steep) * .55;

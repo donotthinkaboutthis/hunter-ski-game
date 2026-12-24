@@ -42,16 +42,16 @@ export class Paint {
   draw(out) { this.out = out; if (out) this.on = true; }
   reset() { this.hits = this.shots = this.best = 0; this.mine = null; this.balls.length = 0; this.up = this.out ? this.up : 0; }
   // everybody who can be hit: x, y, z, how fast, and whether they are in the air
-  targets(eye, reach) { const o = []; for (const a of this.crowd.a) { if (a.doll || a.d > reach + 20) continue; const r = a.r, up = a.fly || r.rail; o.push({ a, x: r.x, y: up ? a.y : this.w.height(r.x, r.z), z: r.z, vx: r.vx, vy: a.fly ? a.fly.vy : (a.g?.x ?? 0) * r.vx + (a.g?.z ?? 0) * r.vz, vz: r.vz, air: !!a.fly, low: r.sit > .5 }); } for (const a of this.crowd.still) if (!a.doll && Math.abs(a.x - eye.x) + Math.abs(a.z - eye.z) < reach * 1.4) o.push({ a, x: a.x, y: a.y, z: a.z, vx: 0, vy: 0, vz: 0, still: true }); return o; }
+  targets(eye, reach) { const o = []; for (const a of this.crowd.a) { if (a.doll || a.d > reach + 20) continue; const r = a.r, up = a.fly || r.rail; o.push({ a, x: r.x, y: up ? a.y : this.w.height(r.x, r.z), z: r.z, vx: r.vx, vy: a.fly ? a.fly.vy : (a.g?.x ?? 0) * r.vx + (a.g?.z ?? 0) * r.vz, vz: r.vz, air: !!a.fly, low: r.sit > .5 }); } for (const a of this.crowd.still) if (!a.doll && Math.abs(a.x - eye.x) + Math.abs(a.z - eye.z) < reach * 1.4) o.push({ a, x: a.x, y: a.y, z: a.z, vx: 0, vy: 0, vz: 0, still: true }); if (this.wild) o.push(...this.wild.targets()); return o; }
   // the line of sight through a point of the picture, and the rider closest to it
   sight(cam, mx, my, r, wide) {
-    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), list = this.targets(o, REACH); let best = null, score = wide; for (const t of list) { const q = V(t.x, t.y + (t.low ? .5 : 1.05), t.z), v = q.clone().sub(o), L = v.length(); if (L > REACH || L < 2) continue; const a = Math.acos(clamp(v.dot(d) / L, -1, 1)), s = Math.max(0, a - .5 / L) + L * 1e-4; if (s < score && this.clear(o, q)) { score = s; best = { ...t, q, L }; } }
+    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), list = this.targets(o, REACH); let best = null, score = wide; for (const t of list) { const q = V(t.x, t.y + (t.mid ?? (t.low ? .5 : 1.05)), t.z), v = q.clone().sub(o), L = v.length(); if (L > REACH || L < 2) continue; const a = Math.acos(clamp(v.dot(d) / L, -1, 1)), s = Math.max(0, a - .5 / L) + L * 1e-4; if (s < score && this.clear(o, q)) { score = s; best = { ...t, q, L }; } }
     this.easy = wide > .05; this.auto = false; return this.point(best, o, d, r);
   }
   // nothing to aim with: the marker finds the closest rider in the picture by itself, one in the middle before one at the side, and only where a ball
   // gets through. It stays with that rider until another is much closer, so that the box does not jump about
   seek(cam, mx, my, r, dt) {
-    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), m = this.muzzle(r), v = V(), list = []; for (const t of this.targets(o, SEEK)) { t.q = V(t.x, t.y + (t.low ? .5 : 1.05), t.z); t.L = t.q.distanceTo(o); const mine = t.a === this.mine; if (t.L > SEEK * (mine ? 1.1 : 1) || t.L < 3) continue; v.copy(t.q).project(cam); const e = mine ? 1.04 : .94; if (v.z > 1 || Math.abs(v.x) > e || Math.abs(v.y) > e) continue; t.s = t.L * (1 + 1.1 * Math.acos(clamp(t.q.clone().sub(o).dot(d) / t.L, -1, 1))) * (mine ? .6 : 1); list.push(t); }
+    const o = cam.position, d = V(mx, my, .5).unproject(cam).sub(o).normalize(), m = this.muzzle(r), v = V(), list = []; for (const t of this.targets(o, SEEK)) { t.q = V(t.x, t.y + (t.mid ?? (t.low ? .5 : 1.05)), t.z); t.L = t.q.distanceTo(o); const mine = t.a === this.mine; if (t.L > SEEK * (mine ? 1.1 : 1) || t.L < 3) continue; v.copy(t.q).project(cam); const e = mine ? 1.04 : .94; if (v.z > 1 || Math.abs(v.x) > e || Math.abs(v.y) > e) continue; t.s = t.L * (1 + 1.1 * Math.acos(clamp(t.q.clone().sub(o).dot(d) / t.L, -1, 1))) * (mine ? .6 : 1) * (t.foe ? .2 : t.wild ? .7 : 1); list.push(t); }
     let t = list.find(t => t.a === this.mine); this.wait -= dt; if (this.wait <= 0 || !t && this.mine) { this.wait = .1; this.lost = t ? this.lost + .1 : 1; list.sort((a, b) => a.s - b.s); t = list.slice(0, 7).find(q => { const ok = this.through(m, q, r); if (q.a === this.mine) { if (ok) this.lost = 0; return this.lost < .3; } return ok; }) ?? null; if (t?.a !== this.mine) this.lost = 0; this.mine = t?.a ?? null; }
     this.easy = this.auto = true; return this.point(t ?? null, o, d, r);
   }
@@ -62,7 +62,7 @@ export class Paint {
   // which way a ball has to leave to get to P, or to where the rider will be by then: thrown along with the player's own speed, slowed by the air and
   // pulled down. Returns how long it flies
   lead(m, t, P, r, n) {
-    const p = P.clone(); let T = 0, E = 0; for (let i = 0; i < 6; i++) { if (t && !t.still) this.crowd.ahead(t.a, T, p).y += P.y - t.y; n.copy(p).sub(m); n.x -= r.vx * E; n.y += G / DRAG * (T - E) - r.vy * E; n.z -= r.vz * E; E = Math.min(3.2, n.length() / SPEED); T = -Math.log(1 - DRAG * E) / DRAG; } n.normalize(); this.end = p; return T;
+    const p = P.clone(); let T = 0, E = 0; for (let i = 0; i < 6; i++) { if (t && !t.still) (t.wild ? this.wild : this.crowd).ahead(t.a, T, p).y += P.y - t.y; n.copy(p).sub(m); n.x -= r.vx * E; n.y += G / DRAG * (T - E) - r.vy * E; n.z -= r.vz * E; E = Math.min(3.2, n.length() / SPEED); T = -Math.log(1 - DRAG * E) / DRAG; } n.normalize(); this.end = p; return T;
   }
   // does the ball get there, or is there snow, a trunk, a post or the branches of a spruce in between?
   through(m, t, r) {
@@ -91,7 +91,7 @@ export class Paint {
   // one ball for one frame: does the piece of its path meet a person, a trunk or the snow?
   fly(b, dt, list) {
     const w = this.w, a = b.p.clone(), v = b.v; b.t += dt; v.y -= G * dt / 2; v.multiplyScalar(1 - DRAG * dt / 2); b.p.addScaledVector(v, dt); v.y -= G * dt / 2; v.multiplyScalar(1 - DRAG * dt / 2); const e = b.p, dx = e.x - a.x, dz = e.z - a.z, L2 = dx * dx + dz * dz || 1; let u1 = 1, hit = null;
-    for (const t of list) { const mx = t.x + t.vx * dt * 0, mz = t.z, u = clamp(((mx - a.x) * dx + (mz - a.z) * dz) / L2, 0, 1), y = lerp(a.y, e.y, u) - t.y; if (Math.hypot(a.x + dx * u - mx, a.z + dz * u - mz) < b.help && y > 0 && y < (t.low ? 1.15 : 1.86) && u < u1 && !t.a.doll) { u1 = u; hit = t; } }
+    for (const t of list) { if (t.wild) { const u = this.wild.struck(t.a, a, e, b.help); if (u !== null && u < u1) { u1 = u; hit = t; } continue; } const mx = t.x + t.vx * dt * 0, mz = t.z, u = clamp(((mx - a.x) * dx + (mz - a.z) * dz) / L2, 0, 1), y = lerp(a.y, e.y, u) - t.y; if (Math.hypot(a.x + dx * u - mx, a.z + dz * u - mz) < b.help && y > 0 && y < (t.low ? 1.15 : 1.86) && u < u1 && !t.a.doll) { u1 = u; hit = t; } }
     const at = a.clone().lerp(e, u1); if (hit) { this.strike(hit, at, b); return false; }
     for (const [ox, oz, rad, kind, id] of w.obstacles((a.x + e.x) / 2, (a.z + e.z) / 2, 2.4, [])) { const u = clamp(((ox - a.x) * dx + (oz - a.z) * dz) / L2, 0, 1), px = a.x + dx * u, pz = a.z + dz * u, y = lerp(a.y, e.y, u), D = Math.hypot(px - ox, pz - oz), top = kind === 'tree' ? w.tree.y[id] + w.tree.h[id] : w.height(ox, oz) + 6; if (y > top) continue; if (D < rad + .05) { const n = V(a.x - ox, 0, a.z - oz).normalize(), q = V(ox + n.x * (rad + .02), y, oz + n.z * (rad + .02)); this.splat(q, n, .10 + .05 * Math.random(), b.c); this.burst(q, v, b.c, 16); this.said.push({ type: 'splat', far: q.distanceTo(b.from) }); return false; } }
     if (e.y < w.height(e.x, e.z)) { let lo = 0, hi = 1; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2, q = a.clone().lerp(e, m); q.y < w.height(q.x, q.z) ? hi = m : lo = m; } const q = a.clone().lerp(e, hi), g = w.grad(q.x, q.z, .3, {}), n = V(-g.x, 1, -g.z).normalize(); q.y = w.height(q.x, q.z); this.splat(q, n, .13 + .09 * Math.random(), b.c); this.burst(q, v, b.c, 14); this.said.push({ type: 'splat', far: q.distanceTo(b.from) }); return false; }
@@ -100,10 +100,14 @@ export class Paint {
   burst(q, v, c, n) { this.spray.drops(q, V(v.x * -.02, 1, v.z * -.02), PAINT[c], n, 3, .26); }
   // paint on the jacket, and down they go
   strike(t, at, b) {
-    const a = t.a, f = a.fig; if (!t.still) { a.r.y = t.y; f.pose(a.r, this.w, .05); this.p.write(a, f.B, t.x, t.y, t.z); a.age = 0; } // as they are at this very moment
+    if (t.wild) return this.wild.shot(t.a, at, b); const a = t.a, f = a.fig; if (!t.still) { a.r.y = t.y; f.pose(a.r, this.w, .05); this.p.write(a, f.B, t.x, t.y, t.z); a.age = 0; } // as they are at this very moment
     const base = V(t.x, t.y, t.z), dir = b.v.clone().normalize(), c = b.c; this.hits++; const far = at.distanceTo(b.from), mid = V(t.x, at.y, t.z), p = mid.addScaledVector(V(at.x - t.x, 0, at.z - t.z).addScaledVector(dir, -.3).setY(0).normalize(), .15); this.mark(a, p, base, c); this.burst(p, b.v, c, 34);
-    if (this.down().length >= DOLLS) { const old = this.down().sort((x, y) => y.doll.t - x.doll.t)[0]; if (old) old.doll.phase = 'done'; }
-    let kind = way(Math.random()); if (t.low || a.bare && kind === 'goodbye' && Math.random() < .5) kind = 'flop'; if (t.air && kind === 'goodbye') kind = 'yard'; const doll = a.doll = new Doll(a, this.w, base, V(t.vx, t.vy, t.vz), dir, kind, this.spray), W = WAYS[kind], pts = Math.round((100 + Math.max(0, far - 10) * 2 + W.v + (t.air ? 150 : 0)) / 10) * 10; this.best = Math.max(this.best, far); this.said.push({ type: 'hit', kind, name: t.air ? 'Shot out of the air' : W.n, far, pts, doll });
+    let kind = way(Math.random()); if (t.low || a.bare && kind === 'goodbye' && Math.random() < .5) kind = 'flop'; if (t.air && kind === 'goodbye') kind = 'yard'; const doll = this.fell(t, V(t.vx, t.vy, t.vz), dir, kind), W = WAYS[kind], pts = Math.round((100 + Math.max(0, far - 10) * 2 + W.v + (t.air ? 150 : 0)) / 10) * 10; this.best = Math.max(this.best, far); this.said.push({ type: 'hit', kind, name: t.air ? 'Shot out of the air' : W.n, far, pts, doll });
+  }
+  // somebody goes down: v how fast they were going, dir where the push comes from
+  fell(t, v, dir, kind) {
+    const a = t.a, f = a.fig; if (a.age > 0 && a.r) { a.r.y = t.y; f.pose(a.r, this.w, .05); this.p.write(a, f.B, t.x, t.y, t.z); a.age = 0; } if (this.down().length >= DOLLS) { const old = this.down().sort((x, y) => y.doll.t - x.doll.t)[0]; if (old) old.doll.phase = 'done'; }
+    return a.doll = new Doll(a, this.w, V(t.x, t.y, t.z), v, dir, kind, this.spray);
   }
   // where on the clothes: the hit goes back through the nearest bone to the figure it was made from
   mark(a, p, base, c) { const f = a.fig, h = p.y - base.y, i = h > 1.48 ? 3 : h > 1.12 ? 2 : h > .92 ? 1 : 0, q = p.clone().sub(base).add(V(...a.at)).applyMatrix4(f.B[i].clone().invert()); if (Number.isFinite(q.x)) this.p.stain(a, q, c); }

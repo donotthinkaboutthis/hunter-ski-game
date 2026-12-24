@@ -9,7 +9,7 @@ const THICK = [.13, .13, .11, .11, .13, .06, .06, .05, .05, .08, .08, .11, .11, 
 // how they go: chance, words for it, points, and whether skis and poles come off
 export const WAYS = {
   flop: { p: .24, n: 'Down they go', v: 0 }, spin: { p: .14, n: 'Pirouette', v: 60 }, launch: { p: .16, n: 'Blown off their feet', v: 80 }, cartwheel: { p: .14, n: 'Cartwheels', v: 100, loose: .5 },
-  yard: { p: .13, n: 'Yard sale', v: 150, loose: 1 }, goodbye: { p: .11, n: 'The long goodbye', v: 200 }, timber: { p: .08, n: 'Timber', v: 120 } };
+  yard: { p: .13, n: 'Yard sale', v: 150, loose: 1 }, goodbye: { p: .11, n: 'The long goodbye', v: 200 }, timber: { p: .08, n: 'Timber', v: 120 }, toss: { p: 0, n: 'Tossed', v: 0 } };
 export function way(r) { for (const k in WAYS) if ((r -= WAYS[k].p) < 0) return k; return 'flop'; }
 
 export class Doll {
@@ -41,8 +41,14 @@ export class Doll {
     if (kind === 'yard') { v.multiplyScalar(1).addScaledVector(way, 2).add(V(0, 3.2 + r(), 0)); s.copy(over).multiplyScalar(8 + 3 * r()).add(V(0, r() * 8 - 4, 0)); }
     if (kind === 'goodbye') { v.multiplyScalar(.5).addScaledVector(shot, .8); s.copy(V().crossVectors(UP, shot)).multiplyScalar(1.1); }
     if (kind === 'timber') { v.multiplyScalar(.55); s.copy(V().crossVectors(UP, r() < .5 ? shot : side)).multiplyScalar(.9); c.y -= .8; }
-    for (let i = 0; i < N; i++) { const q = V().crossVectors(s, V(x[i * 3] - c.x, x[i * 3 + 1] - c.y, x[i * 3 + 2] - c.z)).add(v), j = kind === 'timber' ? 0 : .7; p[i * 3] = x[i * 3] - (q.x + (r() - .5) * j) * S; p[i * 3 + 1] = x[i * 3 + 1] - (q.y + (r() - .5) * j) * S; p[i * 3 + 2] = x[i * 3 + 2] - (q.z + (r() - .5) * j) * S; }
+    this.hurl(v, s, kind === 'timber' ? 0 : .7, c);
   }
+  // all of it at one speed, turning about its middle, with a little of its own for every joint
+  hurl(v, s, j = .7, c = null) { const { x, p } = this, r = Math.random; if (!x) return this; if (!c) { c = V(); for (let i = 0; i < N; i++) c.add(V(x[i * 3], x[i * 3 + 1], x[i * 3 + 2])); c.divideScalar(N); } for (let i = 0; i < N; i++) { const q = V().crossVectors(s, V(x[i * 3] - c.x, x[i * 3 + 1] - c.y, x[i * 3 + 2] - c.z)).add(v); p[i * 3] = x[i * 3] - (q.x + (r() - .5) * j) * S; p[i * 3 + 1] = x[i * 3 + 1] - (q.y + (r() - .5) * j) * S; p[i * 3 + 2] = x[i * 3 + 2] - (q.z + (r() - .5) * j) * S; } this.quiet = 0; return this; }
+  // a blow on top of what it is doing
+  jolt(v, j) { const { p } = this, r = Math.random; if (!p) return; for (let i = 0; i < N; i++) { p[i * 3] -= (v.x + (r() - .5) * j) * S; p[i * 3 + 1] -= (v.y + (r() - .5) * j) * S; p[i * 3 + 2] -= (v.z + (r() - .5) * j) * S; } this.quiet = 0; }
+  // how high the hips are over the snow
+  get hips() { return this.x ? (this.x[1] + this.x[4]) / 2 : this.at.y + .9; }
   tick() {
     const { x, p, w } = this, g = -G * S * S * this.heavy; let fast = 0; for (let i = 0; i < N * 3; i++) { const v = (x[i] - p[i]) * .9988; p[i] = x[i]; x[i] += v + (i % 3 === 1 ? g : 0); if (Math.abs(v) > fast) fast = Math.abs(v); } this.fast = fast / S;
     const up = this.lift; if (up > 0) { this.lift -= S; x[WR * 3 + 1] += (up > .35 ? 26 : 0) * S * S; x[ER * 3 + 1] += (up > .35 ? 12 : 0) * S * S; } // one last wave
@@ -58,10 +64,10 @@ export class Doll {
     if (this.phase === 'act') { // staggers on a little, turning, hand on heart
       const k = Math.exp(-dt * 1.1); this.vel.multiplyScalar(k); this.at.addScaledVector(this.vel, dt); this.at.y = this.w.height(this.at.x, this.at.z); this.pose({ spd: 0, drama: this.t }); if (this.t > 2.5) { this.phase = 'fall'; this.t = 0; this.fig.drama = 0; this.drop(); } return;
     }
-    if (this.phase === 'fall') { this.acc += dt; while (this.acc >= S) { this.acc -= S; this.tick(); this.tools(); } this.bones(); if (this.kind === 'goodbye' && !this.waved && this.t > 2.2 && this.fast < .7) { this.waved = 1; this.lift = 1.3; } this.quiet = this.fast < .32 ? this.quiet + dt : 0; if ((this.quiet > 1.1 && this.t > 2 || this.t > 9) && !(this.lift > 0)) { this.phase = 'lie'; this.t = 0; this.stay = .5 + Math.random() * 1.8; } return; }
+    if (this.phase === 'fall') { this.acc += dt; while (this.acc >= S) { this.acc -= S; this.tick(); this.tools(); } this.bones(); if (this.kind === 'goodbye' && !this.waved && this.t > 2.2 && this.fast < .7) { this.waved = 1; this.lift = 1.3; } this.quiet = this.fast < (this.quick ? 2.2 : .32) ? this.quiet + dt : 0; if ((this.quick ? this.quiet > .22 && this.t > .9 || this.t > 3 : this.quiet > 1.1 && this.t > 2 || this.t > 9) && !(this.lift > 0) && !this.hold) { this.phase = 'lie'; this.t = 0; this.stay = this.quick ? .1 : .5 + Math.random() * 1.8; } return; }
     if (this.phase === 'lie') { if (this.t > this.stay) { this.phase = 'rise'; this.t = 0; this.B0 = this.fig.B.map(b => b.clone()); this.up(); } return; }
     // up again, through a crouch
-    const k = clamp(this.t / 1.25, 0, 1), T = this.target(1 - smooth(.35, 1, k)), J = rig().rest[this.fig.kind], e = smooth(0, 1, k), a = V(), b = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(); this.fig.B.forEach((m, i) => {
+    const k = clamp(this.t / (this.quick ? .85 : 1.25), 0, 1), T = this.target(1 - smooth(.35, 1, k)), J = rig().rest[this.fig.kind], e = smooth(0, 1, k), a = V(), b = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(); this.fig.B.forEach((m, i) => {
       const A = this.B0[i], B = T[i]; if (Math.abs(A.determinant()) < .1 || Math.abs(B.determinant()) < .1) return m.copy(k > .5 ? B : A); const j = i < 16 ? V().setFromMatrixPosition(J[i].clone().invert()) : V(); a.copy(j).applyMatrix4(A); b.copy(j).applyMatrix4(B); qa.setFromRotationMatrix(A); qb.setFromRotationMatrix(B); qa.slerp(qb, e); a.lerp(b, e); m.makeRotationFromQuaternion(qa); j.applyMatrix4(m); m.setPosition(a.sub(j)); });
     if (k >= 1) this.phase = 'done';
   }

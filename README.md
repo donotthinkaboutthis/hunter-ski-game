@@ -22,6 +22,7 @@ Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=
 | Butter: press on the nose or tail and turn | V | B |
 | Rocket for flat stretches | Hold Shift | Hold LB or RB |
 | Backflip / frontflip | Z / X | Left stick back / forward in the air |
+| Jump-kick | E or K | X |
 | Paintball gun out or away | G | D-pad up |
 | Aim and fire | Mouse and click, or F | Right stick, RT. While the gun is out, tuck with the left stick |
 | Close, far or goggle view | C | Y |
@@ -33,6 +34,10 @@ Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=
 
 Skis or snowboard, time of day, weather, coins, paintball and sound are set on the title page or on the pause page. In the menus the arrows or
 the D-pad pick, A starts, B goes back. Touch works too.
+
+Now and then an animal comes out of the trees: a moose that charges with its antlers, a bear that mauls, a porcupine that shoots quills.
+Sasquatch lives in the woods and has to be fought off, the paintball gun comes out by itself when he does. Everybody can be shot and kicked.
+`tools/beasts.py` builds their bodies (Blender's `bpy` and scikit-image), `src/beast.js` draws and moves them, `src/wild.js` decides what they do.
 
 ## Put it on pow.mx-k.com
 
