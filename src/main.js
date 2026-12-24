@@ -23,7 +23,7 @@ import { Sound } from './sound.js';
 const $ = id => document.getElementById(id), FT = 3.28084, MPH = 2.23694, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(M.key + '-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(M.key + '-' + k, JSON.stringify(v)); } catch { } } };
 
-document.title = `${M.name} Ski and Snowboard`; document.querySelector('h1').textContent = M.name; $('lead').textContent = M.lead; $('owner').textContent = M.credit;
+document.title = `${M.name} Ski and Snowboard`; document.querySelector('h1').textContent = M.name; $('lead').textContent = M.lead; $('owner').textContent = M.credit; if (M.ground) $('ground').textContent = M.ground;
 
 class Game {
   async boot() {
@@ -41,8 +41,10 @@ class Game {
   }
   // the trails of a route as one line from the top to the bottom
   plan() {
-    const w = this.w; return M.runs.map(q => { const pts = []; for (const n of q.path) { let p = typeof n === 'string' ? w.info.trails.find(t => t.n === n && t.p[0][0] > 0).p : n; if (pts.length) { let b = 1e9, j = 0, k = 0; const m = pts.length; pts.forEach((e, i) => p.forEach((a, q) => { const d = Math.hypot(a[0] - e[0], a[1] - e[1]) + .4 * (m - 1 - i) + .4 * q; if (d < b) { b = d; j = i; k = q; } })); while (k + 1 < p.length && (p[k][0] - pts[j][0]) * (p[k + 1][0] - p[k][0]) + (p[k][1] - pts[j][1]) * (p[k + 1][1] - p[k][1]) < 0) k++; pts.length = j + 1; p = p.slice(k); } pts.push(...p); } this.clear(pts); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { ...q, pts, L, V: w.height(...pts[0]) - w.height(...pts.at(-1)) }; });
+    const w = this.w; return M.runs.map(q => { const pts = []; for (const n of q.path) { let p = typeof n === 'string' ? this.piece(n) : n; if (pts.length) { let b = 1e9, j = 0, k = 0; const m = pts.length; pts.forEach((e, i) => p.forEach((a, q) => { const d = Math.hypot(a[0] - e[0], a[1] - e[1]) + .4 * (m - 1 - i) + .4 * q; if (d < b) { b = d; j = i; k = q; } })); while (k + 1 < p.length && (p[k][0] - pts[j][0]) * (p[k + 1][0] - p[k][0]) + (p[k][1] - pts[j][1]) * (p[k + 1][1] - p[k][1]) < 0) k++; pts.length = j + 1; p = p.slice(k); } pts.push(...p); } this.clear(pts); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { ...q, pts, L, V: w.height(...pts[0]) - w.height(...pts.at(-1)) }; });
   }
+  // a trail by its name, or with #2 the second piece of that name
+  piece(n) { const [q, k = 1] = n.split('#'); return this.w.info.trails.filter(t => t.n === q && t.p[0][0] > 0)[k - 1].p; }
   // start a route past the lift: walk down the line until no hut or tower is within reach of the rider or the camera
   clear(p) { const w = this.w, near = ([x, z]) => w.obstacles(x, z, 9, []).some(o => o[3] !== 'tree' && Math.hypot(o[0] - x, o[1] - z) - o[2] < 7.5); for (let gone = 0; gone < 60 && near(p[0]); gone += 2) { const [a, b] = p, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= 2) p.shift(); else p[0] = [lerp(a[0], b[0], 2 / d), lerp(a[1], b[1], 2 / d)]; } }
   // the hour and the weather change the light, how far one can see and how the snow rides

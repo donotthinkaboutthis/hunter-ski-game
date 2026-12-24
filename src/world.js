@@ -45,7 +45,7 @@ export class World {
   async load(step) {
     const track = p => p.then(v => { step(); return v; });
     const [hp, mp, fp, rp, cp, tp, info] = await Promise.all([track(png(M.data + 'height.png')), track(M.packed ? layers(['groom', 'canopy', 'bumps', 'rock']) : png(M.data + 'mask.png')), ...['far_height.png', 'mid_height.png'].map(f => track(png(M.data + f))), track(pixels(M.data + 'cover.webp')), track(png(M.data + 'trees.png')), track(fetch(M.data + 'mountain.json').then(r => r.json()))]);
-    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; if (M.packed) for (let j = 0, k = 0; j < rp.h; j++) for (let i = 0, a = 0; i < rp.w; i++, k++) rp.d[k] = a = a + rp.d[k] & 255; { const n = (M.parks ?? []).flatMap(p => p.lines); for (const t of info.trails) t.park = n.some(l => l.n === t.n && (!l.d || l.d === t.d)); }
+    this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; M.base ??= info.base; M.friends ??= info.friends; this.mine = M.runs.flatMap(q => q.path.flatMap(n => typeof n === 'string' ? info.trails.filter(t => t.n === n.split('#')[0]).flatMap(t => t.p.filter((_, i) => i % 5 === 0)) : n)); // points along the runs if (M.packed) for (let j = 0, k = 0; j < rp.h; j++) for (let i = 0, a = 0; i < rp.w; i++, k++) rp.d[k] = a = a + rp.d[k] & 255; { const n = (M.parks ?? []).flatMap(p => p.lines); for (const t of info.trails) t.park = n.some(l => l.n === t.n && (!l.d || l.d === t.d)); }
     this.mid = rp.ch === 1 ? rp.d : rp.d.filter((_, i) => i % 4 === 0);
     // one sheet: tree cover at 10 m, then the tone of the woods at 20 m beside the cover of the outer square
     const R = MID.n, half = R / 2, cv = this.cover = new Uint8Array(R * R), tn = this.tone = new Uint8Array(half * half), fc = this.farCover = new Uint8Array(half * half); for (let i = 0; i < R * R; i++) cv[i] = cp.d[i * 4]; for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const k = ((R + j) * R + i) * 4; tn[j * half + i] = cp.d[k]; fc[j * half + i] = cp.d[k + half * 4]; }
@@ -67,7 +67,7 @@ export class World {
   // the trees of a big mountain: how many stand in each square of 64 m, then for each its step south, its place east, and height with kind
   unfold(p, n) {
     const T = this.tree, S = 64, nx = (W / S | 0) + 1, nz = (H / S | 0) + 1; let o = 0; const take = n => { const a = p.d.subarray(o, o + n); o += Math.ceil(n / p.w) * p.w; return a; }, hi = take(nx * nz), lo = take(nx * nz), dz = take(n), x = take(n), hk = take(n);
-    for (let t = 0, i = 0; t < nx * nz; t++) { const X = t % nx * S, Z = (t / nx | 0) * S; for (let k = hi[t] << 8 | lo[t], z = 0; k > 0; k--, i++) { z += dz[i]; T.x[i] = X + x[i] / 4; T.z[i] = Z + z / 4; T.h[i] = 1.5 + (hk[i] >> 2) / 2; T.k[i] = hk[i] & 3; } }
+    for (let t = 0, i = 0; t < nx * nz; t++) { const X = t % nx * S, Z = (t / nx | 0) * S; for (let k = hi[t] << 8 | lo[t], z = 0; k > 0; k--, i++) { z += dz[i]; T.x[i] = X + x[i] / 4; T.z[i] = Z + z / 4; T.h[i] = 1.5 + (hk[i] >> 2) * (M.tall ?? .5); T.k[i] = hk[i] & 3; } }
   }
   quick(x, z) { const u = clamp(x / CELL - .5, 0, NX - 1.001), v = clamp(z / CELL - .5, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * NX + i, a = this.h; return lerp(lerp(a[k], a[k + 1], f), lerp(a[k + NX], a[k + NX + 1], f), g); }
   // every tree in the squares that touch a box
