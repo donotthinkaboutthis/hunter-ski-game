@@ -57,9 +57,9 @@ const HILL = `float stp=length(sl), g=.5*n1*k1+.6*n2*k2+.45*n3, c=k.x+.10*n1*k1+
 const ROCKY = /* glsl */`
 float rockMask(vec2 p,float rk,float fp,float st,float cav){ float k0=ow(.5,fp), k1=ow(2.,fp), k2=ow(7.,fp); float n=(vn(p/.45)-.5)*k0*.55+(vn(p/1.7+3.)-.5)*k1*.9+(vn(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)/6.3)-.5)*k2*.8; n+=(vn(p/19.+5.)-.5)*ow(19.,fp)*.55+(vn(p/47.+9.)-.5)*ow(47.,fp)*.35; float w=.07+.05*min(fp,4.); return smoothstep(.5-w,.5+w,rk*1.12+n*.62*(1.-abs(2.*rk-1.)*.55)-.04); }
 vec3 rockLit(vec2 p,vec2 sl,vec3 rd,float t,float fp,float vis,float ao){
-  float k0=ow(.35,fp), k1=ow(1.6,fp), k2=ow(6.,fp); vec2 w=vec2(.92*p.x+.39*p.y,-.39*p.x+.92*p.y); vec4 a=gr(p/3.1), b=gr(w/.83+.3), e=gr(w.yx/11.+.7);
+  float k0=ow(.35,fp), k1=ow(1.6,fp), k2=ow(6.,fp); vec2 w=vec2(.92*p.x+.39*p.y,-.39*p.x+.92*p.y); vec4 a=gr(p/3.1), b=gr(w/.83+.3), e=${M.coarse ? '.66*(gr(w.yx/11.+.7)+gr(vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)/18.7))' : 'gr(w.yx/11.+.7)'};
   float cr=1.-smoothstep(.0,.10,abs(vn(p*vec2(.55,1.5)+3.*vn(p/2.6))-.5)), ck=1.-smoothstep(.0,.07,abs(vn(p.yx*vec2(1.9,.8)+7.)-.5)); vec2 s=sl+(a.xy*2.6*k1+b.xy*1.7*k0+e.xy*2.2*k2);
-  vec3 N=normalize(vec3(-s.x,1.,-s.y)), alb=ROCKA(a.z*.9*k1+e.z*.8*k2+b.w*.4*k0); alb*=1.-.55*max(cr*k1,ck*k0*.7); float dust=smoothstep(.62,.92,N.y+.16*b.z*k0+.08*a.w)*.75; alb=mix(alb,SNOWA*.95,dust);
+  vec3 N=normalize(vec3(-s.x,1.,-s.y)), alb=ROCKA(a.z*.9*k1+e.z*.8*k2+b.w*.4*k0); ${M.coarse ? 'cr*=.6*smoothstep(.42,.62,vn(p/2.1+13.)); ' : ''}alb*=1.-.55*max(cr*k1,ck*k0*.7); float dust=smoothstep(.62,.92,N.y+.16*b.z*k0+.08*a.w)*.75; alb=mix(alb,SNOWA*.95,dust);
   return sunShade(N,alb,rd,.02,dust,.03,14.,.004)*vis+alb*skyAmb(N)*ao*mix(.85,1.,dust); }
 `;
 const FRAG = /* glsl */`
@@ -96,7 +96,7 @@ float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.
 ${M.rocky ? ROCKY : ''}void main(){
   vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec2 p=vP.xz; float fp=t*uPix/max(.12,abs(rd.y)*.6+.4*.5);
   float edge=min(min(p.x,p.y),min(${W}.-p.x,${H}.-p.y)), ins=smoothstep(8.,70.,edge); vec2 u=p/vec2(${W}.,${H}.); vec2 hs; vec4 hk; float hsun; hills(p,hs,hk,hsun);
-  vec3 sN=texture(uSlope,u).xyz, sl3=mix(vec3(hs,0.),sN,ins); vec2 sl=sl3.xy; vec3 mk=ins>0.?texture(uMask,u).rgb:vec3(0.,.6,0.); mk*=ins; float groom=mk.r*(1.-mk.b), can=mk.g;
+  vec3 sN=texture(uSlope,u).xyz, sl3=mix(vec3(hs,0.),sN,ins); vec2 sl=sl3.xy; vec3 mk=ins>0.?texture(uMask,u).rgb:vec3(0.,.6,0.); mk*=ins; float groom=mk.r*(1.-mk.b), can=mk.g;${M.roads ? ' float tar=can; can=0.;' : ''}
   vec3 col; float near=1.-smoothstep(900.,2600.,t);
   float vis=ins>0.?mix(.8,sunAt(vP+vec3(0.,.03,0.),.0006),ins):.8;
   if(mk.b>.01&&fp<1.){ float e=max(.12,fp); float h0=mogulShape(p); sl+=mk.b*vec2(mogulShape(p+vec2(e,0.))-h0,mogulShape(p+vec2(0.,e))-h0)/e; }
@@ -125,7 +125,8 @@ ${M.rocky ? ROCKY : ''}void main(){
   vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.90,.95,1.)*ao+alb*lamps(vP,N,0.)*ao;
   if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
   col=c;
-  ${M.rocky ? 'float rk=ins>0.?(1.-texture(uMask,u).a)*ins:0.; if(rk>.02&&ins>0.) col=mix(col,rockLit(p,sl3.xy,rd,t,fp,vis,ao),rockMask(p,rk,fp,length(sl3.xy),cav));' : ''}
+  ${M.rocky ? 'float rk=ins>0.?1.-texture(uMask,u).a:0.; if(rk>.02) col=mix(col,rockLit(p,sl3.xy,rd,t,fp,vis,ao),rockMask(p,rk,fp,length(sl3.xy),cav));' : ''}
+  ${M.roads ? 'if(tar>.05){ float d=.6*d2.z+.5*d1.z+.35*d3.z*g3, on=smoothstep(.42,.62,tar+.10*d); vec3 T=normalize(vec3(-sl3.x,1.,-sl3.y)), a=mix(vec3(.052,.053,.057),vec3(.20,.195,.19),sat(.22+.5*d+.9*(1.-smoothstep(.55,.95,tar)))); col=mix(col,sunShade(T,a,rd,.02,0.,.03,20.,0.)*vis+a*skyAmb(T)+a*lamps(vP,T,0.),on); }' : ''} // tar, grey with salt and grit towards its edges
   float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); ${M.lakes ? 'far=max(far,1.-smoothstep(.030,.080,hk.x)); ' : ''}if(far>0.) col=mix(col,hillLit(p,hs,hk,hsun,t,rd),far);
   if(WIND>.5&&t<260.){ vec2 q=vec2(dot(p,vec2(.86,.5))-uTime*11.,dot(p,vec2(-.5,.86))); float s=smoothstep(.45,.95,vn(q*vec2(.10,.9))*.6+vn(q*vec2(.33,2.7)+7.)*.5); col=mix(col,FOG*1.22,s*.60*smoothstep(3.,16.,t)*(1.-smoothstep(120.,260.,t))); } // snow blown along the ground
   outC=vec4(air(col,cameraPosition,rd,t),1.); }`;

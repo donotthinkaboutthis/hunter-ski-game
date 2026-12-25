@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
 import { M, clamp, lerp, H, W } from './world.js';
 import { Builder, Plan, MAT, lin, SNOW } from './build.js';
+import { Sling, SEATS } from './sling.js';
 
 const FR = /* glsl */`in vec3 vP,vN; in vec4 vC,vW; in vec2 vU;
 float vn2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -70,7 +71,7 @@ export class Props {
   lifts() {
     const w = this.w; this.lines = []; this.sets = new Map(); let count = 0;
     for (const l of w.info.lifts) {
-      const kind = l.k ?? 'chair_lift', fast = M.fast ? M.fast.test(l.n) : !!l.f, R = RIG[kind], q = l.seats ?? l.s ?? 4; if (!l.k && l.p.length < 3 && l.p[0][0] >= 0) continue; if (kind === 'magic_carpet') { this.carpet(l); continue; }
+      const kind = l.k ?? 'chair_lift', fast = M.fast ? M.fast.test(l.n) : !!l.f, R = RIG[kind], q = l.seats ?? l.s ?? 4; if (!l.k && l.p.length < 3 && l.p[0][0] >= 0) continue; if (kind === 'magic_carpet') { this.carpet(l); continue; } if (kind === 'slingshot') { count = this.sling(l, count); continue; }
       let pts = l.p.filter(q => q[0] > 6 && q[0] < W - 6 && q[1] > 6 && q[1] < H - 6); if (l.k && pts.length < 3) { const [a, b] = [pts[0], pts.at(-1)], n = Math.max(R.tram ? 1 : 2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (R.span ?? 38))); pts = Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); } if (pts.length < (R.tram ? 2 : 3)) continue;
       // a gondola runs level through the stations on its way: a point 14 m before and after each
       const halt = new Set(); if (M.stops && kind === 'gondola') pts = pts.flatMap((q, i) => { if (!M.stops.some(s => Math.hypot(s[0] - q[0], s[1] - q[1]) < 12)) return [q]; const to = r => { const L = Math.hypot(r[0] - q[0], r[1] - q[1]); return [q[0] + (r[0] - q[0]) * 14 / L, q[1] + (r[1] - q[1]) * 14 / L, q]; }, o = [to(pts[i - 1]), [q[0], q[1], q], to(pts[i + 1])]; o.forEach(p => halt.add(p)); return o; });
@@ -95,6 +96,12 @@ export class Props {
       if (!this.sets.has(key)) this.sets.set(key, { geo: this.seat(kind, q), n: 0 }); const set = this.sets.get(key); set.n += n; this.lines.push({ loop, cum, tot, n, gap: tot / n, fast, seats: q, kind, set, speed: R.speed ?? (fast ? 4.8 : 2.4), off: count, half: up.length, foot: top[0], box: loop.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[2]), Math.max(b[2], p[0]), Math.max(b[3], p[2])], [1e9, 1e9, -1e9, -1e9]), up: new Uint8Array(n), turn: new Uint16Array(n) }); count += n;
     }
     this.chairs = new Float32Array(count * 4); for (const s of this.sets.values()) { const g = new THREE.InstancedBufferGeometry(); for (const k in s.geo.attributes) g.setAttribute(k, s.geo.attributes[k]); s.at = new THREE.InstancedBufferAttribute(new Float32Array(s.n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', s.at); s.g = g; const m = s.mesh = new THREE.Mesh(g, this.imat); m.frustumCulled = false; this.group.add(m); }
+    if (this.sets.has('sling')) { this.leads = Sling.leads(this.sets.get('sling').n / 2); const m = new THREE.Mesh(this.leads.g, this.mat); m.frustumCulled = false; this.group.add(m); }
+  }
+  // two bars on a rope without towers, see sling.js
+  sling(l, n) {
+    const S = new Sling(this.w, l), [x, y, z, yaw] = S.foot; S.build((x, z) => this.at(x, z), lin(M.tints[l.n] ?? M.tints.other)); const s = 8.4 * this.side(x, z, yaw, 8.4), m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z); this.hut(this.at(x, z), m, s); this.w.addPost(x + Math.cos(yaw) * s, z - Math.sin(yaw) * s, 1.6, 'lift hut'); for (const q of [S.foot, S.top]) this.w.addPost(q[0], q[2], .9, 'lift tower');
+    if (!this.sets.has('sling')) this.sets.set('sling', { geo: Sling.bar(), n: 0 }); const set = this.sets.get('sling'), i = set.n; set.n += 2; for (const side of [0, 1]) this.lines.push({ sling: S, lead: i + side, side, n: 1, off: n + side, fast: true, seats: SEATS, kind: 'slingshot', set, foot: S.foot, box: S.box, up: new Uint8Array(1), turn: new Uint16Array(1) }); return n + 2;
   }
   // what hangs on the rope, seen from its grip
   seat(kind, seats) {
@@ -212,6 +219,7 @@ export class Props {
     const A = this.chairs, far = M.chairs ?? 1e9; let o = 0; for (const s of this.sets.values()) s.k = 0;
     for (const l of this.lines) {
       const b = l.box, away = Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[2]), Math.max(b[1] - eye.z, 0, eye.z - b[3])) > far; l.away = away; if (away) { o += l.n * 4; continue; }
+      if (l.sling) { l.sling.move(t, l.side, A, o, l, this.leads, l.lead); const q = l.set.k++ * 4; for (let c = 0; c < 4; c++) l.set.at.array[q + c] = A[o + c]; o += 4; continue; }
       let j = 0; const run = l.tram ? this.there(t, l) : t * l.speed, s0 = run % l.gap, gone = run / l.gap | 0, S = l.set, C = S.at.array; for (let i = 0; i < l.n; i++) { const s = s0 + i * l.gap; while (j + 2 < l.cum.length && l.cum[j + 1] < s) j++; l.up[i] = j < l.half - 1 && j > 0 ? 1 : 0; l.turn[i] = ((i - gone) % l.n + l.n) % l.n; const a = l.loop[j], b = l.loop[j + 1], k = clamp((s - l.cum[j]) / (l.cum[j + 1] - l.cum[j] || 1), 0, 1); A[o] = a[0] + (b[0] - a[0]) * k; A[o + 1] = a[1] + (b[1] - a[1]) * k; A[o + 2] = a[2] + (b[2] - a[2]) * k; A[o + 3] = Math.atan2(b[0] - a[0], b[2] - a[2]); if (Math.abs(A[o + 1] - 2 - cam.y) < 3 && Math.hypot(A[o] - cam.x, A[o + 2] - cam.z) < (l.tram ? 8 : 3.6)) A[o + 1] -= 900; if (Math.abs(A[o] - eye.x) < far && Math.abs(A[o + 2] - eye.z) < far) { const q = S.k++ * 4; for (let c = 0; c < 4; c++) C[q + c] = A[o + c]; } o += 4; }
     }
     for (const s of this.sets.values()) { s.g.instanceCount = s.k; s.mesh.visible = s.k > 0; s.at.clearUpdateRanges(); s.at.addUpdateRange(0, s.k * 4); s.at.needsUpdate = true; }

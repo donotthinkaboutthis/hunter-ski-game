@@ -1,7 +1,26 @@
 # Ski and Snowboard on real mountains
 
-A downhill game in the browser on two real ski areas, built from survey data: the front side of Hunter Mountain, New York, and Peaks 6 to 10 of
-Breckenridge, Colorado. No install and no build step.
+A downhill game in the browser on sixteen real ski areas, built from survey data. No install and no build step. It runs at
+[pow.mx-k.com/explore](https://pow.mx-k.com/explore/).
+
+| Mountain | `?m=` | Survey of the ground | Runs | Longest drop |
+| --- | --- | --- | --- | --- |
+| Hunter Mountain, New York | `hunter` | 1 m laser | 6 | 1,470 ft |
+| Stratton, Vermont | `stratton` | 1 m laser | 9 | 1,880 ft |
+| Breckenridge, Colorado | `breckenridge` | 1 m laser | 8 | 2,880 ft |
+| Brighton, Utah | `brighton` | 1 m laser | 8 | 1,690 ft |
+| Snowbird, Utah | `snowbird` | 1 m laser | 9 | 2,820 ft |
+| Deer Valley, Utah | `deervalley` | 1 m laser | 9 | 2,740 ft |
+| Jackson Hole, Wyoming | `jacksonhole` | 1 m laser | 8 | 4,010 ft |
+| Big Sky, Montana | `bigsky` | 1 m laser | 9 | 3,430 ft |
+| Heavenly, California and Nevada | `heavenly` | 1 m laser | 9 | 1,970 ft |
+| Palisades Tahoe, California | `palisades` | 1 m laser | 9 | 1,790 ft |
+| Whistler Blackcomb, British Columbia | `whistler` | 1 m laser in the valley, 30 m above it | 9 | 4,970 ft |
+| Lake Louise, Alberta | `lakelouise` | 30 m | 9 | 2,800 ft |
+| Verbier, Switzerland | `verbier` | half a metre, laser | 9 | 4,080 ft |
+| Zermatt, Switzerland, and Cervinia | `zermatt` | half a metre, laser, 2 m on the Italian side | 9 | 3,240 ft |
+| Sellaronda, Italy | `sellaronda` | 2.5 m in South Tyrol, 5 m in Trentino, 10 m round Arabba | 9 | 2,970 ft |
+| Portillo, Chile | `portillo` | 30 m, from satellites | 9 | 4,480 ft |
 
 ## Play it locally
 
@@ -9,7 +28,8 @@ Any static file server works:
 
     python3 -m http.server 8000
 
-Then open http://localhost:8000 for Hunter Mountain or http://localhost:8000/?m=breckenridge for Breckenridge. It needs WebGL 2 and hardware acceleration.
+Then open http://localhost:8000 for Hunter Mountain, or for example http://localhost:8000/?m=portillo for another one: the table has the names. It needs
+WebGL 2 and hardware acceleration.
 
 | Action | Keyboard and mouse | Xbox controller |
 | --- | --- | --- |
@@ -41,10 +61,12 @@ Sasquatch lives in the woods and has to be fought off, the paintball gun comes o
 
 ## Put it on pow.mx-k.com
 
-    python3 tools/site.py ../powder-per-dollar/public hunter
-    python3 tools/site.py ../powder-per-dollar/public breckenridge
+    python3 tools/site.py ../powder-per-dollar/public
 
-This copies the game into that site's `public/explore/hunter/` and `public/explore/breckenridge/`. Pushing the site's `main` branch deploys it.
+This writes the shared code and the data of every mountain to `public/explore/game/`, one small page for each mountain to `public/explore/<name>/`, the cards of
+the page with all of them, and `games.js`, from which the detail pages take their link to the game. With names behind the folder only those mountains are
+copied again. `tools/site.json` says which mountains are out, where their pages live and which detail pages belong to them. The two pictures of a card,
+`public/img/play-<name>.webp` and `-s.webp`, are made by hand. Pushing the site's `main` branch deploys it.
 
 ## What is real
 
@@ -68,6 +90,18 @@ Breckenridge:
   [trail map 2025-26](https://www.breckenridge.com/-/aemasset/sitecore/breckenridge/maps/winter-2025-2026/20250926_BR_winter-trail_map_001.pdf)): the large one on
   Freeway, a medium one on the lower half of American, a small one on El Dorado, and a banked slalom with twelve gates on Park Lane. Which stretch of American it is, is a guess
 
+The other fourteen are built by the tools in `tools/hill/`:
+
+- Terrain: the best open survey there is, see the table. Heights 3 to 5 m apart, and the mountains round them out to 40 km
+- Trails, lifts, roads and buildings: OpenStreetMap data through Overture Maps. The names are the ones on that map, at Zermatt after the resort's own trail map
+- Trees: seen by the laser in the United States, read from satellite pictures by a network ([Meta and WRI](https://registry.opendata.aws/dataforgood-fb-forestsv2/)) elsewhere
+- Woods, rock, snow and lakes: a clear winter day in a Sentinel-2 image
+- Terrain parks stand on the trails where the resorts have them, their jumps and rails are laid out by `tools/hill/parks.py`
+
+What is a guess there: at Portillo and Lake Louise, and high up at Whistler, the survey has a height every 30 m, so ribs, gullies and small cliffs are missing or
+estimated. At Portillo they are read off the satellite image (`tools/hill/relief.py`), and the walls of the Super C couloir are shaped along its line on the map.
+Portillo has no terrain park, the small one there is made up.
+
 Trail widths, moguls, grooming, signs, facades and lift details are approximations. So are the order and the sizes of the jumps and rails, which the
 mountain changes all winter.
 
@@ -75,8 +109,11 @@ mountain changes all winter.
 
 - `src/` game code (three.js, no bundler). `main.js` ties it together
 - `mountains/<name>/` everything that belongs to one mountain: its settings, survey data, trees and lodges
+- `src/hill.js` what the fourteen mountains share: their woods, trail signs, park layouts and data files
 - `mountain.js` picks the mountain, `assets/` riders and fonts, `vendor/` three.js
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
+- `tools/hill/` builds a mountain from its entry in `hills.py`: `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,
+  `ground.py` the ski area, and `relief.py` the fine relief where no laser has been
 - `THIRD_PARTY.md` licenses and credits
 
-Inspired by [Downhill](https://github.com/ethanplusai/downhill) by Ethan (MIT). Not affiliated with Hunter Mountain, Breckenridge Ski Resort or Vail Resorts.
+Inspired by [Downhill](https://github.com/ethanplusai/downhill) by Ethan (MIT). Not affiliated with any of the resorts or their owners.

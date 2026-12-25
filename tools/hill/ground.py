@@ -44,8 +44,8 @@ def plain(n):
 
 
 def called(q):
-    """the name of a piece the map leaves without one, by where it starts"""
-    return next((n for n, tops in Q.get('called', ()) for x, z in tops if np.hypot(q[0] - x, q[1] - z) < 15), None)
+    """the name of a piece the map leaves without one, by where it starts and, if two start there, where it ends"""
+    return next((n for n, tops in Q.get('called', ()) for x, z, *end in tops if np.hypot(q[0][0] - x, q[0][1] - z) < 15 and (not end or np.hypot(q[-1][0] - end[0], q[-1][1] - end[1]) < 15)), None)
 
 
 def inside(q, edge=14.):
@@ -67,8 +67,9 @@ def trails(D):
         d = t.get('piste:difficulty'); d = GRADE.get(d, d); gr = t.get('piste:grooming'); n = n or (t.get('piste:ref') or t.get('ref') if euro else None); n = plain(Q.get('rename', {}).get(n, n))
         for q in inside(at(p)):
             if hh(q[0]) < hh(q[-1]): q = q[::-1]
-            L = sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(q, q[1:])); fall = (hh(q[0]) - hh(q[-1])) / max(L, 1); groom = n in Q.get('groomed', ()) or gr not in WILD and n not in Q.get('bumps', ()) and t.get('piste:difficulty') not in ('freeride', 'extreme') and (d in ('easy', 'intermediate') or gr == 'classic' or euro and d == 'advanced')
-            o.append(dict(n=n or called(q[0]), d=d, p=q, groom=groom, bumps=not groom and (n in Q.get('bumps', ()) or gr == 'mogul' or Q.get('moguls', .55) > dice(n) and d in ('advanced', 'expert') and gr != 'backcountry' and .24 < fall < .62 and L > 130)))
+            m = n or called(q); e = Q.get('grade', {}).get(m, d)
+            L = sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(q, q[1:])); fall = (hh(q[0]) - hh(q[-1])) / max(L, 1); groom = m in Q.get('groomed', ()) or gr not in WILD and m not in Q.get('bumps', ()) and t.get('piste:difficulty') not in ('freeride', 'extreme') and (e in ('easy', 'intermediate') or gr == 'classic' or euro and e == 'advanced')
+            o.append(dict(n=m, d=e, p=q, groom=groom, bumps=not groom and (m in Q.get('bumps', ()) or gr == 'mogul' or Q.get('moguls', .55) > dice(m) and e in ('advanced', 'expert') and gr != 'backcountry' and .24 < fall < .62 and L > 130)))
     return o + [dict(n=n, d=d, p=[list(map(float, v)) for v in p], groom=True, bumps=False) for n, d, p in Q.get('drawn', ())]  # a snow park the map has as an area only
 
 
@@ -141,14 +142,23 @@ def ten(n):
     a = load(n); x, y = corner(KEY, MID); j, i = np.mgrid[0:NZ, 0:NX].astype(np.float32); return nd.map_coordinates(a, [(y - Z0 + (j + .5) * C) / 10 - .5, (X0 - x + (i + .5) * C) / 10 - .5], order=1)
 
 
+def roads():
+    """tar where the snow plough goes, for a mountain that needs no map of trees: main roads 11 m wide and others 6, not where a run crosses them, because there they go through a tunnel"""
+    from pyproj import Transformer
+    t = Transformer.from_crs(4326, Q['epsg'], always_xy=True); L = [(q['cls'], at([t.transform(*p[:2]) for p in q['geom']['coordinates']])) for q in json.load(open(f'/root/m/ov/{KEY}/segment.json')) if q['sub'] == 'road' and q['geom']['type'] == 'LineString']; big = ('trunk', 'primary', 'secondary')
+    m = paint([p for c, p in L if c in big], 11) | paint([p for c, p in L if c in ('service', 'unclassified', 'tertiary', 'residential')], 6); return cells(np.clip(gauss((m & ~paint([p['p'] for p in trails(dem())], 26)).astype(np.float32), .8), 0, 1)).astype(np.float32)
+
+
 def rock():
     """bare rock: cliffs too steep to hold snow, what the satellite saw dark where nothing grows, and the humps the wind keeps clean on the high ridges"""
-    s = load('snow'); st, bu, can, gr = load('steep'), load('bulge'), load('canopy'), load('groom'); L = LINE[1]; ntree = 1 - smooth(.05, .3, nd.uniform_filter(can, 9)); sat = ten('mid_rock') * np.maximum(smooth(L - 160, L - 30, s), .75 * ntree * smooth(.35, .6, st)); r = np.random.default_rng(3); n = sum(nd.gaussian_filter(r.normal(size=s.shape).astype(np.float32), q * 3 / C) * q * 3.54 * k for q, k in ((1, .5), (3, .35), (9, .25)))
+    s = load('snow'); st, bu, can, gr = load('steep'), load('bulge'), load('canopy'), load('groom'); L = LINE[1]; ntree = 1 - smooth(.05, .3, nd.uniform_filter(can, 9)); bare = Q['woods'] == 'bare'; sat = ten('mid_rock') * (.5 + .5 * smooth(.16, .46, nd.gaussian_filter(st, 2)) if bare else 1) * np.maximum(smooth(L - 160, L - 30, s), .75 * ntree * smooth(.35, .6, st)); r = np.random.default_rng(3); n = sum(nd.gaussian_filter(r.normal(size=s.shape).astype(np.float32), q * 3 / C) * q * 3.54 * k for q, k in ((1, .5), (3, .35), (9, .25)))
     if Q['woods'] == 'east': save('rock', np.zeros_like(s, np.float32)); return  # a mountain of soil under trees
     high = smooth(L - 30, L + 210, s); wind = high * smooth(.6, 3.2, s - nd.gaussian_filter(s, 120 / C)) # crests stand above what lies round them
-    a, b = Q.get('cliff', (.86, 1.22)); v = smooth(a, b, st + .10 * n) + smooth(.30, .80, sat * 1.25 + bu * .8 * high + .16 * n) * .95 + wind * smooth(.18, .75, bu * 1.5 + .22 * n + .15) * Q.get('wind', .9)
-    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); own = cells(paint([t['p'] for t in trails(dem()) if not t['groom']], 13).astype(np.float32)); v *= 1 - .9 * smooth(.15, .85, nd.gaussian_filter(own, 1)) # nor along the line of an ungroomed run
-    v = smooth(.18, .80, nd.gaussian_filter(v, .45)); save('rock', v.astype(np.float32)); print('  rock', v.mean().round(4), 'above the woods', v[s > L].mean().round(3) if (s > L).any() else '-')
+    a, b = Q.get('cliff', (.86, 1.22)); v = smooth(a, b, st + .10 * n) + smooth(.30, .80, sat * 1.25 + bu * .8 * high + (.36 * n - .10 if bare else .16 * n)) * .95 + wind * smooth(.18, .75, bu * 1.5 + .22 * n + .15) * Q.get('wind', .9)
+    v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); T = [t for t in trails(dem()) if not t['groom']]; cut = {c[0] for c in Q.get('chutes', ())}; own = cells((paint([t['p'] for t in T], 13) | paint([t['p'] for t in T if t['n'] in cut], 24)).astype(np.float32)); v *= 1 - .9 * smooth(.15, .85, nd.gaussian_filter(own, 1)) # nor along the line of an ungroomed run
+    v = smooth(.18, .80, nd.gaussian_filter(v, .45))
+    if bare: tar = roads(); save('canopy', tar); v = np.maximum(v * (1 - smooth(.02, .25, nd.maximum_filter(tar, 3))), tar)  # the map of the trees holds the roads
+    save('rock', v.astype(np.float32)); print('  rock', v.mean().round(4), 'above the woods', v[s > L].mean().round(3) if (s > L).any() else '-')
 
 
 def bands():
@@ -171,6 +181,7 @@ def kinds(x, z, h, y, can, left, north, home, f, r):
         return np.where(u < np.clip(bare * .9 + Q.get('larch', .25) * smooth(lo, hi, y + 50 * f(9)) + .25 * smooth(1.2, 2., f(14)), 0, .92), 2, np.where(u2 < smooth(lo, hi, y + 40 * f(9)) * .75, 1, 0))
     if way == 'east':  # 0 spruce and fir, 1 hemlock, 2 bare hardwoods
         return np.where(u < np.clip(bare, 0, .97), 2, np.where(u2 < smooth(hi, lo, y + 40 * f(9)) * .8, 1, 0))
+    if way == 'bare': return np.zeros(n)  # shrubs at most
     raise ValueError(way)
 
 
@@ -275,7 +286,7 @@ def files():
     quick = lambda n, t, s: t.get('aerialway:detachable') == 'yes' or t.get('aerialway') in ('gondola', 'mixed_lift') or s >= 6 or t.get('aerialway:bubble') == 'yes' or re.search(r'Express|Speed|Super|Flyer|Tram', n or '') is not None
     for n, t, q in lifts():
         if hh(q[0]) > hh(q[-1]): q = q[::-1]
-        J['lifts'].append(dict(n=n or '', k={'mixed_lift': 'gondola', 'drag_lift': 'platter', 'j-bar': 'platter', 'rope_tow': 'platter'}.get(t['aerialway'], t['aerialway']), s=cap(t.get('aerialway:occupancy')), p=r1(q), **(dict(f=1) if quick(n, t, cap(t.get('aerialway:occupancy'))) else {})))
+        J['lifts'].append(dict(n=n or '', k='slingshot' if n in Q.get('slings', ()) else {'mixed_lift': 'gondola', 'drag_lift': 'platter', 'j-bar': 'platter', 'rope_tow': 'platter'}.get(t['aerialway'], t['aerialway']), s=cap(t.get('aerialway:occupancy')), p=r1(q), **(dict(f=1) if quick(n, t, cap(t.get('aerialway:occupancy'))) else {})))
     J['towers'] = r1(posts); chm = crowns(); laser = Q['epsg'] < 30000; S = 4; im = Image.new('L', (int(W // S), int(H // S))); d = ImageDraw.Draw(im); [d.line([(x / S, z / S) for x, z in q], fill=1) for q in [t['p'] for t in J['trails']] + [t['p'] for t in J['lifts']]]; away = nd.distance_transform_edt(np.asarray(im) == 0) * S; done = [0, 0]
     ch = lambda x, z: np.asarray(chm[np.clip((z * 2).astype(int), 0, chm.shape[0] - 1), np.clip((x * 2).astype(int), 0, chm.shape[1] - 1)], np.float32) / 100
     def tops(x, z): return ch(x, z) + D[np.clip((z / R).astype(int), 0, NH - 1), np.clip((x / R).astype(int), 0, NW - 1)]
@@ -283,6 +294,7 @@ def files():
     from scipy.spatial import cKDTree
     houses = list(buildings()); mid = np.array([np.mean(q, 0) for *_, q in houses]).reshape(-1, 2); near = cKDTree(mid); alps = Q.get('woods') == 'alps'
     for (n, h, lv, q), c in zip(houses, mid):
+        own = next((o for o in Q.get('known', ()) if np.hypot(c[0] - o['at'][0], c[1] - o['at'][1]) < 25), {}); n, h = own.get('n', n), own.get('h', h)
         q = q[:-1] if q[0] == q[-1] else q; A = area(q); far = min(float(away[min(away.shape[0] - 1, int(p[1] / S)), min(away.shape[1] - 1, int(p[0] / S))]) for p in q)
         if A < 9 or far > Q.get('town', 900) or far > 300 and A < 60: continue
         b = [int(min(p[0] for p in q) * 2), int(min(p[1] for p in q) * 2), int(max(p[0] for p in q) * 2) + 2, int(max(p[1] for p in q) * 2) + 2]; m = Image.new('L', (b[2] - b[0], b[3] - b[1])); ImageDraw.Draw(m).polygon([(x * 2 - b[0], z * 2 - b[1]) for x, z in q], fill=1); on = np.asarray(m)[:chm.shape[0] - b[1], :chm.shape[1] - b[0]] > 0; v = np.asarray(chm[b[1]:b[3], b[0]:b[2]], np.float32)[on] / 100
@@ -299,7 +311,7 @@ def files():
         # wings of the houses near the slopes in tenths of a metre: direction in thousandths, from and to along the ridge, from and to across, ridge and both eaves above y, place of the ridge in hundredths
         B['f'] = round(far); B['w'] = []; done[0] += 1; least = max(1.8, up + 1.2); flat = (lambda x, z: np.full(x.shape, y + top, np.float32)) if new else tops
         for a, s0, s1, t0, t1, k, r, g, m, L in wings(np.array(q), flat):
-            if new: k = 's' if s1 - s0 > t1 - t0 else 't'; g = .44 if alps else .55; m = .5; r = y + max(top, up + 2.7 + g * m * min(s1 - s0, t1 - t0))
+            if new: k = 's' if s1 - s0 > t1 - t0 else 't'; g = 0 if own.get('flat') else .44 if alps else .55; m = .5; r = y + max(top, up + 2.7 + g * m * min(s1 - s0, t1 - t0))
             if k == 't': a += np.pi / 2; s0, s1, t0, t1, m = t0, t1, -s1, -s0, 1 - m
             u = q[0][0] * np.cos(a) + q[0][1] * np.sin(a); w = q[0][1] * np.cos(a) - q[0][0] * np.sin(a); W1 = t1 - t0; g = min(g, 1.25)
             if r - y < 2.2: continue

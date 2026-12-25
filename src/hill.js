@@ -16,6 +16,8 @@ const WOODS = {
   // spruce and fir, hemlock, and hardwoods without leaves: the trees of Hunter Mountain, and its way of reading the picture from space
   east: () => ({ trees: 'mountains/hunter/trees/', woods: [{ row: 0, from: 0, h: 18, leaf: 0 }, { row: 0, from: 0, h: 18, leaf: 0 }, { row: 1, from: 4, h: 22, leaf: 1 }],
     grow: (y, b, c, high, v) => { const con = v > .74 || b < .05; return [(con ? 9 + 10 * c : 12 + 9 * c) * (1 - .38 * high), con ? 0 : 2]; } }),
+  // the high Andes, where nothing grows taller than the snow is deep: the map of the trees holds the roads instead. coarse: no laser has been there, so long cracks would stand out on smooth walls
+  bare: () => ({ ...CONIFER, roads: true, coarse: true, woods: [{ row: 0, from: 0, h: 18, leaf: 0 }, { row: 1, from: 4, h: 18, leaf: 0 }, { row: 2, from: 8, h: 14, leaf: 1 }], grow: () => [0, 0], stand: () => 0 }),
 };
 
 export function hill(q) {

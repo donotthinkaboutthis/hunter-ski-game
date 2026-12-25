@@ -104,6 +104,7 @@ def cover(key):
         sno = sno * fs[:, None, None]; sno = sno * (1 - sh) + SHADE[:, None, None] * sh; k = wk * (1 - sh) + .55 * sh; wd = (WOOD * fw)[:, None, None]
         # water: dark in the near infrared and flat
         wet = (s[3] < .10) & (s[3] < s[1] * 1.05) & (nd.maximum_filter(sl, 3) < .035) & (sh < .5); lab, n = nd.label(wet); big = np.bincount(lab.ravel(), minlength=n + 1) * r * r > 40000; big[0] = False; wet = nd.binary_closing(big[lab], iterations=2) & (sl < .06)
+        if nm == MID and HILL[key]['woods'] == 'bare': wet = nd.binary_propagation(wet, mask=(s[3] < .12) & nd.binary_dilation(wet, iterations=12))  # a lake between steep shores, out to its edge
         # least squares for snow + trees + rock = 1, a pixel at a time but in closed form: two unknowns, trees and rock, against pure snow
         w = np.array([1., 1., 1.2, 1.])[:, None, None]; A = (wd * k - sno) * w; B = (ROCK[:, None, None] * k - sno) * w; y = (np.minimum(s, sno) - sno) * w
         aa, bb, ab, ay, by = (A * A).sum(0), (B * B).sum(0), (A * B).sum(0), (A * y).sum(0), (B * y).sum(0); d = aa * bb - ab * ab + 1e-6; con, rock = (ay * bb - by * ab) / d, (by * aa - ay * ab) / d
@@ -115,6 +116,7 @@ def cover(key):
             con = None
             if HILL[key].get('green'): g = json.load(open(f'{WORK}/{key}/green.json')); con = hardwoods(np.nan_to_num(np.load(f'{WORK}/{key}/green_{nm}.npy') / 10000., nan=.3), sun(h, r, g['az'], g['el'])[0], shadow(h, r, g['az'], g['el']), g['el'])[0]
             con, rock, tone = hardwoods(s, ci, sh, el, con)
+        if HILL[key]['woods'] == 'bare': con = con * 0  # nothing grows so high in the dry Andes
         print('  ', nm, 'trees', con.mean().round(3), 'rock', rock.mean().round(3), 'water', wet.mean().round(4), 'tone', np.percentile(tone, [5, 50, 95]).round(2), flush=True)
         for v, a in (('con', con), ('rock', rock), ('tone', tone), ('wet', wet)): np.save(f'{WORK}/{key}/{nm}_{v}.npy', a.astype(np.float32))
 

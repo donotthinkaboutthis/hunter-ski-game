@@ -56,7 +56,7 @@ export class Forest {
     const b = box.getBoundingSphere(new THREE.Sphere()); s.patches.push({ start: this.n, n, box, c: b.center, r: b.radius, d: 0 }); s.n += n; this.n += n; this.chunks.push([at, look]);
   }
   pack() {
-    const h = Math.ceil(this.n / ROW), A = new Float32Array(ROW * h * 4), L = new Uint8Array(ROW * h * 4); let o = 0; for (const [at, look] of this.chunks) { A.set(at, o); L.set(look, o); o += at.length; } this.chunks = null;
+    const h = Math.max(1, Math.ceil(this.n / ROW)), A = new Float32Array(ROW * h * 4), L = new Uint8Array(ROW * h * 4); let o = 0; for (const [at, look] of this.chunks) { A.set(at, o); L.set(look, o); o += at.length; } this.chunks = null;
     const tex = (d, type) => { const t = new THREE.DataTexture(d, ROW, h, THREE.RGBAFormat, type); t.needsUpdate = true; return t; }, uAt = tex(A, THREE.FloatType), uLook = tex(L, THREE.UnsignedByteType), pos = new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3), ix = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
     this.uAt = uAt; this.uLook = uLook; this.sets.forEach((s, i) => { s.mat.uniforms.uAt.value = uAt; s.mat.uniforms.uLook.value = uLook; const g = s.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', pos); g.setIndex(ix); s.I = new THREE.InstancedBufferAttribute(new Uint32Array(s.n), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', s.I); s.mesh = new THREE.Mesh(g, s.mat); s.mesh.frustumCulled = false; s.mesh.renderOrder = 1 + i * .1; this.group.add(s.mesh); });
   }
