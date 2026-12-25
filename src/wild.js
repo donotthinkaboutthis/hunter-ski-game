@@ -83,7 +83,7 @@ export class Wild {
   still(p) { if (!p) return null; if (p.me) { const r = this.g.ride; return r.limp || r.tumble > 0 || r.state !== 'ride' ? null : this.you(); } const a = p.a; return a.doll ? null : { a, x: a.r.x, z: a.r.z, y: this.foot(a), vx: a.r.vx, vz: a.r.vz }; }
   far(b) { const r = this.g.ride; return Math.hypot(b.x - r.x, b.z - r.z); }
   // send somebody flying: v how fast, s how they spin
-  toss(p, v, s, a, note, b) { const g = this.g; if (p.me) g.by = b; if (p.me) return g.hurl(v, s, a, note); const r = p.a.r, d = g.paint.fell({ a: p.a, x: r.x, y: this.foot(p.a), z: r.z }, V(r.vx, 0, r.vz), v, 'toss'); d.hurl(v, s); g.sound.drama('launch', this.far(b0(p))); return d; }
+  toss(p, v, s, a, note, b) { const g = this.g; if (p.me) g.culprit = b; if (p.me) return g.hurl(v, s, a, note); const r = p.a.r, d = g.paint.fell({ a: p.a, x: r.x, y: this.foot(p.a), z: r.z }, V(r.vx, 0, r.vz), v, 'toss'); d.hurl(v, s); g.sound.drama('launch', this.far(b0(p))); return d; }
 
   // ------------------------------------------------ moose
   moose(b, dt) {
@@ -140,7 +140,7 @@ export class Wild {
   }
   // a quill in the jacket goes where the jacket goes
   stick(a, p, v) { if (this.stuck.length >= STUCK) this.stuck.shift(); const d = v.clone().normalize(); if (!a) return void this.stuck.push({ p: p.clone(), d }); const f = a.fig, h = p.y - (a.at?.[1] ?? p.y - 1.2), i = h > 1.48 ? 3 : h > 1.1 ? 2 : h > .9 ? 1 : 0, m = f.B[i].clone().invert(), at = a.at ?? [0, 0, 0], q = p.clone(); if (a !== this.g.me) q.add(V(at[0] - a.r.x, 0, at[2] - a.r.z)); this.stuck.push({ a, i, p: q.applyMatrix4(m), d: d.transformDirection(m) }); }
-  pricked(q) { const g = this.g, r = g.ride; this.pricks++; r.spd *= .95; r.vx *= .95; r.vz *= .95; g.c.shake = Math.max(g.c.shake, .35); g.pad.rumble(.4, .6, 90); g.sound.beast('porcupine', 'prick', 0); g.by = q.b; if (this.pricks % 7 === 0) g.hurl(V(r.vx * .8 + q.v.x * .10, 4.4, r.vz * .8 + q.v.z * .10), V((R() - .5) * 6, 7 * (R() < .5 ? -1 : 1), (R() - .5) * 6), 'Full of quills', 'Shoot it from further away'); else if (this.pricks % 7 === 1) this.said.push({ a: 'Quills', b: 'Get out of range or shoot back', tone: 2 }); }
+  pricked(q) { const g = this.g, r = g.ride; this.pricks++; r.spd *= .95; r.vx *= .95; r.vz *= .95; g.c.shake = Math.max(g.c.shake, .35); g.pad.rumble(.4, .6, 90); g.sound.beast('porcupine', 'prick', 0); g.culprit = q.b; if (this.pricks % 7 === 0) g.hurl(V(r.vx * .8 + q.v.x * .10, 4.4, r.vz * .8 + q.v.z * .10), V((R() - .5) * 6, 7 * (R() < .5 ? -1 : 1), (R() - .5) * 6), 'Full of quills', 'Shoot it from further away'); else if (this.pricks % 7 === 1) this.said.push({ a: 'Quills', b: 'Get out of range or shoot back', tone: 2 }); }
 
   // ------------------------------------------------ Sasquatch
   sasquatch(b, dt) {
@@ -149,7 +149,7 @@ export class Wild {
     if (b.state === 'hunt') {
       if (b.out > 3.4 || b.st > 40) { this.calm = 45; this.said.push({ a: 'Out of the woods', b: 'Sasquatch gives up', tone: 0 }); return void this.set(b, 'leave'); } if (r.limp) { this.stand(b, dt, face); return; }
       const v = clamp(Math.max(b.run, Math.hypot(r.vx, r.vz) * 1.12 + 1.6), b.run, 14.5), T = clamp(d / 14, 0, .8), e = this.go(b, r.x + r.vx * T, r.z + r.vz * T, d < 8 ? v : Math.min(v, b.run + .25 * d), dt, 9); this.ease(b, dt, { squat: .10, jaw: .35 + .3 * Math.sin(b.t * 7), hp: .05, lean: .10, ny: clamp(wrap(face - b.dir), -.9, .9) }, 7); b.arm(b.stun > 0 ? 'hurt' : d < 6.5 ? 'reach' : 'run');
-      if (d < 1.55 && b.stun <= 0 && !(r.safe > 0) && Math.abs(r.y - b.y) < 2.2) { const s = Math.sin(b.dir), c = Math.cos(b.dir), q = R() < .5 ? -1 : 1; g.by = b; if (g.hurl(V(s * 6.5 - c * q * 2.5, 7.4, c * 6.5 + s * q * 2.5), V(c * -5, q * 4, s * 5), 'Thrown by Sasquatch', 'He comes back until you shoot him off')) { b.wins++; this.thud({ x: r.x, y: r.y + 1, z: r.z }, b); this.set(b, 'gloat'); b.arm('up'); g.sound.beast('sasquatch', 'angry', 1); } } return;
+      if (d < 1.55 && b.stun <= 0 && !(r.safe > 0) && Math.abs(r.y - b.y) < 2.2) { const s = Math.sin(b.dir), c = Math.cos(b.dir), q = R() < .5 ? -1 : 1; g.culprit = b; if (g.hurl(V(s * 6.5 - c * q * 2.5, 7.4, c * 6.5 + s * q * 2.5), V(c * -5, q * 4, s * 5), 'Thrown by Sasquatch', 'He comes back until you shoot him off')) { b.wins++; this.thud({ x: r.x, y: r.y + 1, z: r.z }, b); this.set(b, 'gloat'); b.arm('up'); g.sound.beast('sasquatch', 'angry', 1); } } return;
     }
     // after a throw he beats his chest, and waits until there is somebody to throw again
     this.stand(b, dt, face); b.arm(b.st < .5 ? 'up' : b.st < 2.4 ? 'beat' : 'run'); this.ease(b, dt, { squat: 0, jaw: b.st < 2.4 ? 1 : .1, hp: b.st < 2.4 ? .3 : 0, lean: -.1, ny: 0 }, 9); if (b.st > .6 && !b.hit) { b.hit = true; g.sound.beast('sasquatch', 'call', d); } if (b.st > 2.6 && !r.limp && !(r.safe > 0)) { if (b.wins > 2) { this.calm = 60; this.said.push({ a: 'Sasquatch wins', b: 'He goes back into the trees', tone: 2 }); this.set(b, 'leave'); } else this.set(b, 'hunt'); }
