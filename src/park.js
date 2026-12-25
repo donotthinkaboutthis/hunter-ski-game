@@ -9,6 +9,9 @@ const C = .5, SIZES = { // run up to the lip, height of the lip, flat top, half 
 const RAILS = { // clearance over the snow at the start, half width, what it is built from, and its shape
   box: { c: .42, w: .24 }, rail: { c: .55, w: .06 }, tube: { c: .50, w: .16 }, rainbow: { c: .35, w: .07, arc: 1.15 }, flatdown: { c: .45, w: .20, flat: .45 }, kink: { c: .55, w: .06, flat: .33, kink: 1 }, wide: { c: .30, w: .55 } };
 
+// the side of a jump, k metres out from its edge: rounded at the top, straight, and let out at the foot, so that it can be ridden up from anywhere and thrown off at the top
+const SIDE = .62, flank = (h, k) => { const q = Math.min(1, h / (SIDE * 1.45)), a = .7 * q, b = 2.2 * q, F = h / SIDE + (a + b) / 2; return k >= F ? 0 : k < a ? h - SIDE * k * k / (2 * a) : k < F - b ? h - SIDE * (k - a / 2) : SIDE * (F - k) ** 2 / (2 * b); };
+
 // a banked slalom: how far its line swings out to each side, the radius of its turns, and the height of the wall round each of them
 const TURN = { A: 6.5, R: 11, h: 1.7 };
 
@@ -18,7 +21,7 @@ export class Park {
     for (const P of M.parks ?? []) {
       // a line is a list of points, or from where to where it runs down the trail of its name. d tells two trails of one name apart
       const p = { ...P, lines: P.lines.map(l => { if (l.p[0].length) return l; const t = w.info.trails.find(t => t.n === l.n && (l.d ? t.d === l.d : !t.more)), [a, b] = l.p; return { ...l, p: cut(t.p, a, b), on: l.on.map(([k, s, ...r]) => [k, s - a, ...r]), gate: l.gate && [(l.gate[0] ?? l.gate) - a, l.gate[1] ?? 0] }; }) };
-      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const PAD = Math.max(26, ...p.lines.flatMap(l => l.on.map(f => Math.abs(f[2] ?? 0) + 13))); for (const [x, z] of p.lines.flatMap(l => l.p)) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const PAD = Math.max(26, ...p.lines.flatMap(l => l.on.map(f => Math.abs(f[2] ?? 0) + 15))); for (const [x, z] of p.lines.flatMap(l => l.p)) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
       x0 = Math.floor(x0 - PAD); z0 = Math.floor(z0 - PAD); const nx = Math.ceil((x1 + PAD - x0) / C), nz = Math.ceil((z1 + PAD - z0) / C), l = { x0, z0, nx, nz, h: new Float32Array(nx * nz), m: new Float32Array(nx * nz) }; this.layers.push(l); lines.push(...p.lines.map(q => ({ ...q, ...measure(q.p) })));
     }
     for (const q of lines) for (const f of q.on) if (f[0] === 'turn') this.turn(q, f); for (const q of lines) for (const f of q.on) if (SIZES[f[0]]) this.jump(q, f); for (const q of lines) for (const f of q.on) if (RAILS[f[0]]) this.rail(q, f);
@@ -31,9 +34,9 @@ export class Park {
   jump(q, [kind, s, o = 0, scale = 1]) {
     const S = SIZES[kind], a = q.at(s), rx = -a.dz, rz = a.dx, ox = a.x + rx * o, oz = a.z + rz * o, R = S.R * scale, T = S.T * scale, hL = S.h * scale, W = S.w, base = t => this.w.nearH(ox + a.dx * t, oz + a.dz * t), m = (base(R + T + 12) - base(-4)) / (R + T + 16);
     const lip = base(R) + hL, deck = lerp(-.05, m, .42), mL = m - (S.round ? .30 : .29), knuckle = lip - .30 * (S.round ? 0 : 1) + deck * T, N = 220, D = .25, y = new Float32Array(N);
-    for (let i = 0; i < N; i++) { const t = i * D, b = base(t); let Y; if (t <= R) Y = b + hL * (S.round ? smooth(0, R, t) : (t / R) ** 2.1); else if (t < R + T) Y = lip + deck * (t - R) - (S.round ? 0 : .30 * smooth(0, .9, t - R)); else { const u = t - R - T, r = 3.5; Y = knuckle + (u < r ? deck * u + (mL - deck) * u * u / (2 * r) : deck * r + (mL - deck) * r / 2 + mL * (u - r)); } const d = Y - b; y[i] = t <= R ? d : Math.max(0, (d + Math.sqrt(d * d + .05)) / 2 - .012); }
+    for (let i = 0; i < N; i++) { const t = i * D, b = base(t); let Y; if (t <= R) Y = b + hL * (S.round ? smooth(0, R, t) : (t / R) ** 2.1); else if (t < R + T) Y = lip + deck * (t - R) - (S.round ? 0 : .30 * smooth(0, .9, t - R)); else { const u = t - R - T, r = 3.5; Y = knuckle + (u < r ? deck * u + (mL - deck) * u * u / (2 * r) : deck * r + (mL - deck) * r / 2 + mL * (u - r)); } const d = Y - b; y[i] = t <= R ? d : Math.max(0, (d + Math.sqrt(d * d + .05)) / 2 - .012) * (1 - smooth(42, 54, t)); } // where the hill falls away faster than the landing, it is let out all the same
     let end = N - 1; while (end > 40 && y[end] < .02) end--; const len = end * D;
-    this.stamp(ox, oz, a, len, W + 5, (t, u) => { if (t < 0 || t > len) return 0; const i = Math.min(N - 2, t / D | 0), f = t / D - i, h = y[i] + (y[i + 1] - y[i]) * f, k = Math.abs(u) - W; return k < 0 ? h : Math.max(0, h - .8 * k * k / (k + .8)); }, (t, u) => Math.abs(u) < W ? Math.max(t > R - .42 && t < R + .1 ? 1 : 0, Math.abs(t - R - T) < .3 && !S.round ? .55 : 0, Math.abs(Math.abs(u) - W + .22) < .2 && t > R * .45 && t < R ? .9 : 0) : 0);
+    this.stamp(ox, oz, a, len, W + Math.max(...y) / SIDE + 2, (t, u) => { if (t < 0 || t > len) return 0; const i = Math.min(N - 2, t / D | 0), f = t / D - i, h = y[i] + (y[i + 1] - y[i]) * f, k = Math.abs(u) - W; return k < 0 ? h : flank(h, k); }, (t, u) => Math.abs(u) < W ? Math.max(t > R - .42 && t < R + .1 ? 1 : 0, Math.abs(t - R - T) < .3 && !S.round ? .55 : 0, Math.abs(Math.abs(u) - W + .22) < .2 && t > R * .45 && t < R ? .9 : 0) : 0);
     this.jumps.push({ kind, x: ox, z: oz, dx: a.dx, dz: a.dz, R, T, len, lip, w: W, h: hL });
   }
   // a turn of the banked slalom: a wall round the outside of an arc, blue dye along its foot, and a gate on the inside. side: 1 where the line swings to the right
@@ -50,8 +53,8 @@ export class Park {
   // a box or a rail with a small snow ramp in front of it
   rail(q, [kind, s, o = 0, L = 8, turn = 0]) {
     const S = RAILS[kind], a0 = q.at(s), ca = Math.cos(turn), sa = Math.sin(turn), a = { ...a0, dx: a0.dx * ca - a0.dz * sa, dz: a0.dz * ca + a0.dx * sa }, rx = -a.dz, rz = a.dx, ox = a.x + rx * o, oz = a.z + rz * o, g = t => this.w.height(ox + a.dx * t, oz + a.dz * t), RL = 2.8, y0 = g(RL) + S.c, slope = (g(RL + L) - g(RL)) / L;
-    this.stamp(ox, oz, a, RL + .2, 2, (t, u) => t < 0 || t > RL ? 0 : Math.max(0, (S.c - .07) * (t / RL) ** 1.5 - Math.max(0, Math.abs(u) - .75) * .8)); const p = [], n = Math.round(L / .5);
-    for (let i = 0; i <= n; i++) { const t = i / n * L; let y; if (S.arc) y = lerp(y0, g(RL + L) + S.c, t / L) + S.arc * Math.sin(t / L * Math.PI); else if (S.flat) { const f = S.flat * L, hold = slope * .25, end = g(RL + L) + S.c; if (S.kink) { const b = L - f, down = (end - y0 - hold * 2 * f) / (L - 2 * f); y = t < f ? y0 + hold * t : t < b ? y0 + hold * f + down * (t - f) : y0 + hold * f + down * (b - f) + hold * (t - b); } else y = t < f ? y0 + hold * t : lerp(y0 + hold * f, end, (t - f) / (L - f)); } else y = Math.max(y0 + slope * t, g(RL + t) + S.c * .8); p.push([ox + a.dx * (RL + t), y, oz + a.dz * (RL + t)]); }
+    this.stamp(ox, oz, a, RL + .2, 2, (t, u) => t < 0 || t > RL ? 0 : Math.max(0, (S.c - .07) * (t / RL) ** 1.5 - Math.max(0, Math.abs(u) - .75) * .8)); const n = Math.round(L / .5); let p, up = 0, low = 1; // raised at the far end until all of it is clear of the snow
+    for (let k = 0; k < 9 && low > 0; k++, up += low * 1.2) { p = []; low = -9; for (let i = 0; i <= n; i++) { const t = i / n * L; let y; if (S.arc) y = lerp(y0, g(RL + L) + S.c, t / L) + S.arc * Math.sin(t / L * Math.PI); else if (S.flat) { const f = S.flat * L, hold = slope * .25, end = g(RL + L) + S.c + up; if (S.kink) { const b = L - f, down = (end - y0 - hold * 2 * f) / (L - 2 * f); y = t < f ? y0 + hold * t : t < b ? y0 + hold * f + down * (t - f) : y0 + hold * f + down * (b - f) + hold * (t - b); } else y = t < f ? y0 + hold * t : lerp(y0 + hold * f, end, (t - f) / (L - f)); } else y = Math.max(y0 + slope * t, g(RL + t) + S.c * .8); p.push([ox + a.dx * (RL + t), y, oz + a.dz * (RL + t)]); if (S.flat && t > L * .3) low = Math.max(low, g(RL + t) + .22 - y); } }
     this.rails.push({ kind, p, H: L, w: S.w, arc: !!S.arc, dx: a.dx, dz: a.dz, tint: this.rails.length });
   }
   // the rail near a point: how far along, how far to the side, and the height of its top there

@@ -64,8 +64,8 @@ export class Ride {
     const side = g.x * cd - g.z * sd; this.dir -= side * G * c * (.05 + .10 * ice) / Math.max(6, v) * dt * smooth(1, 5, v) * (1 - .4 * Math.abs(this.steer)); // side slopes shave you downhill
     this.skid += ((Math.abs(slip) * 1.6 + hold * .9) * smooth(2, 9, v) - this.skid) * Math.min(1, dt * 10); this.yaw = wrap(this.yaw); this.dir = wrap(this.dir);
     const hs = this.spd * c, nx = this.x + Math.sin(this.dir) * hs * dt, nz = this.z + Math.cos(this.dir) * hs * dt, ny = w.height(nx, nz), vg = (ny - this.y) / dt, pk = w.park.height(nx, nz);
-    // the side of a jump is a wall: what the legs cannot soak up is lost
-    if (pk > .1 && vg - this.vy > .34) { this.spd = Math.max(0, this.spd - (vg - this.vy - .34) * .8); if (can && vg - this.vy > 3.2) { const q = (a, b) => w.park.height(nx + a, nz + b), gx = q(.6, 0) - q(-.6, 0), gz = q(0, .6) - q(0, -.6), s = Math.sin(this.dir) * gz < Math.cos(this.dir) * gx ? -1 : 1; this.dir = this.yaw = Math.atan2(gz * s, -gx * s); return this.fall('Rode into the side of a jump'); } }
+    // where the snow of a park turns up, the part of the speed that points into it is lost: a foot that is let out costs next to nothing, an edge some of it. Nobody falls over a slope
+    if (pk > .05 && vg > this.vy && hs > .5) this.spd *= Math.cos(Math.min(1.2, Math.atan(vg / hs) - Math.atan(this.vy / hs)));
     if (can && pk > .1 && this.wait <= 0) { const q = w.park.near(nx, ny, nz, .25); if (q && q.s < 1 && ny > q.y - .24 && this.along(q.f) > .86) return this.mount(q); }
     if (i.jump && can) this.load = Math.min(1, this.load + dt / .36);
     if (can && !i.jump && this.prevJump && this.load > 0 && v > 1.2) { const up = Math.max(vg, -2 + .9 * vg) + (2.3 + 2.3 * this.load) * (1 - .15 * sn.loose); this.load = 0; this.leave(hs, up); this.popped = true; this.advance(dt); this.y = Math.max(this.y, w.height(this.x, this.z) + .01); return; }
