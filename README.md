@@ -84,7 +84,7 @@ Hunter Mountain:
 Breckenridge:
 
 - Terrain: 1 m USGS 3DEP lidar survey on a 3 m grid, 6.6 by 6.1 km, from the town at 9,400 ft to the ridge at 13,200 ft
-- Trees: 698,723, each one seen by the laser, told apart as spruce, lodgepole pine and aspen by height, slope and the satellite image
+- Trees: 752,839, those seen by the laser and a filled edge of the woods, told apart as spruce, lodgepole pine and aspen by height, slope and the satellite image
 - 192 named trails, 35 lifts and carpets, 2,547 buildings: OpenStreetMap data through Overture Maps. Trail lines are moved to the middle of their open snow
 - Buildings: 809 houses near the slopes are put together from roof shapes measured by lidar. The main lodges are modelled by hand after photos
 - Mountains out to 40 km: USGS 3DEP heights, with woods, rock and snow from a Sentinel-2 image of February 2023
@@ -109,14 +109,14 @@ mountain changes all winter.
 
 ## Carrying Hunter's changes to the other mountains
 
-Hunter is the test. Nothing below has reached the other fifteen yet.
+Hunter is where changes are tested. All sixteen mountains have what is listed here since 30 December 2026. The next change goes the same way.
 
 1. Set `polish: true` in the mountain's `mountain.js`. That turns on `src/juice.js`, `src/fx.js` and everything marked `M.polish` (in `src/spray.js`: `HILL.polish`):
    the snow (wind drifts, ripples, grain, coloured crystals, cooler sun), carved tracks, the four kinds of powder, three depths of snowfall, haze, soft
    shadows, and small trees that change to flat pictures sooner. It also draws grains, paint drops and sparks, which face away from the camera without it.
 2. Measure the runs before touching them: from trunk to trunk against the open snow in the survey. Hunter was 67 m against 41 m on average, and 47 m afterwards
    (crowns reach in by some metres).
-3. Redo the woods the way `tools/edges.py` does: no closing or rounding of the open snow, narrow strips and islands between runs kept, under a lift only
+3. Redo the woods with `tools/hill/edges.py <key>` (Hunter: `tools/edges.py`; Portillo has none): no closing or rounding of the open snow, narrow strips and islands between runs kept, under a lift only
    cables and towers removed, groomed snow only where it can be reached from a trail line, no snow blobs past the end of a line, trail lines in the middle of
    their opening, last row of trunks one crown radius inside the edge, kinds from near infrared less red divided by tree cover.
    Elsewhere than in the United States the canopy map is a metre coarse and read by a network, so narrow strips may be missing there.
@@ -129,13 +129,13 @@ Hunter is the test. Nothing below has reached the other fifteen yet.
 - `mountains/<name>/` everything that belongs to one mountain: its settings, survey data, trees and lodges
 - `src/hill.js` what the fourteen mountains share: their woods, trail signs, park layouts and data files
 - `src/juice.js` extra polish that a mountain turns on with `polish: true` in its `mountain.js`: forgiving jump timing, a blink of a pause on hard blows,
-  sparks, falling branch snow and points that float up. Only Hunter Mountain has it so far
+  sparks, falling branch snow and points that float up. All mountains have it
 - `src/fx.js` the costly light that comes with `polish: true`: a sky panorama for reflections, a mirror in the plane of the snow, ambient occlusion and
   shafts of light, motion blur and a colour grade for each hour. The menu row Effects turns it off, and so does a graphics card that falls behind
 - `mountain.js` picks the mountain, `assets/` riders and fonts, `vendor/` three.js
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
 - `tools/hill/` builds a mountain from its entry in `hills.py`: `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,
-  `ground.py` the ski area, and `relief.py` the fine relief where no laser has been
+  `ground.py` the ski area, `edges.py` the true edges of runs and woods, and `relief.py` the fine relief where no laser has been
 - `THIRD_PARTY.md` licenses and credits
 
 Inspired by [Downhill](https://github.com/ethanplusai/downhill) by Ethan (MIT). Not affiliated with any of the resorts or their owners.

@@ -23,7 +23,7 @@ const WOODS = {
 export function hill(q) {
   const { town: look = {}, tints = {}, runs, line } = q, high = y => ease(line[0], line[1], y), mine = new Set(runs.flatMap(r => r.path).filter(n => typeof n === 'string').map(n => n.split('#')[0])), { grow, ...woods } = WOODS[q.woods](q);
   return {
-    data: `mountains/${q.key}/data/`, lodges: town(look), packed: true, soft: true, reach: 48, step: .03, cell: 3, sunGrid: Math.max(1, Math.round(Math.max(q.w, q.h) / 4200 * 20) / 20), belt: 480, block: 800, mist: q.low, air: .6, ev: .9, sun: [.955, 1, 1.13], jagged: 6, inner: 1400, chairs: 1700,
+    polish: true, data: `mountains/${q.key}/data/`, lodges: town(look), packed: true, soft: true, reach: 48, step: .03, cell: 3, sunGrid: Math.max(1, Math.round(Math.max(q.w, q.h) / 4200 * 20) / 20), belt: 480, block: 800, mist: q.low, air: .6, ev: .9, sun: [.955, 1, 1.13], jagged: 6, inner: 1400, chairs: 1700,
     ...woods, grow: (v, y, b, c) => y > line[1] + 40 ? [0, 0] : grow(y, b, c, high(y), v),
     // where the sun stands: degrees from north, degrees up. A clear day in the middle of March, when the slopes to the north have light again
     sky: { sunrise: [104, 9], midday: [160, 44], afternoon: [226, 31], sunset: [255, 9], night: [150, 46] },

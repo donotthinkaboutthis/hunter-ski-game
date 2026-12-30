@@ -30,7 +30,7 @@ export const M = {
   about: 'Ski or snowboard the real Breckenridge, Colorado, in your browser. Eight runs over Peaks 6 to 10, terrain parks and tricks, built from survey data.',
   credit: 'Contains modified Copernicus Sentinel data 2023. Not affiliated with Breckenridge Ski Resort.',
   // the surveyed box in metres, its grid, and how heights are packed
-  packed: true, rocky: true, soft: true, w: 6600, h: 6090, cell: 3, low: 2850, step: .03, reach: 48,
+  polish: true, packed: true, rocky: true, soft: true, w: 6600, h: 6090, cell: 3, low: 2850, step: .03, reach: 48,
   far: { x0: -36700, z0: -36900, size: 80000, n: 1600, step: 1 }, // the Tenmile Range, the Gore Range and the Continental Divide
   mid: { x0: -6940, z0: -7140, r: 10, n: 2048, step: .3 }, // finer heights, woods and rock for the 20 km round the resort
   sunGrid: 1.65, belt: 480, block: 800, line: LINE, mist: 2850, air: .6, ev: .90, sun: [.955, 1, 1.13], jagged: 6, inner: 1400, chairs: 1700,

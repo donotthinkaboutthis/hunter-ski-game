@@ -60,10 +60,12 @@ vec3 rockLit(vec2 p,vec2 sl,vec3 rd,float t,float fp,float vis,float ao){
   float k0=ow(.35,fp), k1=ow(1.6,fp), k2=ow(6.,fp); vec2 w=vec2(.92*p.x+.39*p.y,-.39*p.x+.92*p.y); vec4 a=gr(p/3.1), b=gr(w/.83+.3), e=${M.coarse ? '.66*(gr(w.yx/11.+.7)+gr(vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)/18.7))' : 'gr(w.yx/11.+.7)'};
   float cr=1.-smoothstep(.0,.10,abs(vn(p*vec2(.55,1.5)+3.*vn(p/2.6))-.5)), ck=1.-smoothstep(.0,.07,abs(vn(p.yx*vec2(1.9,.8)+7.)-.5)); vec2 s=sl+(a.xy*2.6*k1+b.xy*1.7*k0+e.xy*2.2*k2);
   vec3 N=normalize(vec3(-s.x,1.,-s.y)), alb=ROCKA(a.z*.9*k1+e.z*.8*k2+b.w*.4*k0); ${M.coarse ? 'cr*=.6*smoothstep(.42,.62,vn(p/2.1+13.)); ' : ''}alb*=1.-.55*max(cr*k1,ck*k0*.7); float dust=smoothstep(.62,.92,N.y+.16*b.z*k0+.08*a.w)*.75; alb=mix(alb,SNOWA*.95,dust);
-  return sunShade(N,alb,rd,.02,dust,.03,14.,.004)*vis+alb*skyAmb(N)*ao*mix(.85,1.,dust); }
+  return sunShade(N,alb,rd,.02,dust,.03,14.,.004)*vis${M.polish ? '*mix(vec3(1.),COOL,sat(dust*1.35))' : ''}+alb*skyAmb(N)*ao*mix(.85,1.,dust); }
 `;
 const FRAG = /* glsl */`
-in vec3 vP; ${M.polish ? `uniform sampler2D uMirror; uniform mat4 uMirrorM; ` : ''}uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
+in vec3 vP; ${M.polish ? `uniform sampler2D uMirror; uniform mat4 uMirrorM;
+#define COOL mix(vec3(.70,.765,.895),vec3(.82,.85,.90),WARM/3.2)
+` : ''}uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
 ${PARK}
 float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
 vec4 gr(vec2 u){ vec4 c=texture(uGrain,u); return vec4((c.xy-.5)*.9,c.zw*2.-1.); }
@@ -87,10 +89,10 @@ vec3 water(vec2 p,vec3 rd,float t){ float fp=max(length(dFdx(p)),length(dFdy(p))
   float n1=vn(p/7.3)-.5, n2=vn(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)/19.)-.5, n3=vn(vec2(.6*p.x-.8*p.y,.8*p.x+.6*p.y)/67.)-.5, k0=1.-smoothstep(.6,3.,fp), k1=1.-smoothstep(2.5,10.,fp), k2=1.-smoothstep(7.,28.,fp);
   ${M.rocky ? HILL : 'float c=k.x+.16*n1*k1+.14*n2*k2, con=smoothstep(.56,.84,c), opn=1.-smoothstep(.16,.34,c), tone=k.y;'}
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y)); float nl=max(dot(N,uSun),0.); vec3 amb=skyAmb(N);
-  vec3 snow=SNOWA*clamp(${M.rocky ? '.93*exp((tone-.5)*1.5),.30,1.' : '.74*exp((tone-.5)*2.4),.16,.98'})*(SUNC*nl*sun+amb);
+  vec3 snow=SNOWA*clamp(${M.rocky ? '.93*exp((tone-.5)*1.5),.30,1.' : '.74*exp((tone-.5)*2.4),.16,.98'})*(SUNC*nl*sun${M.polish ? '*COOL' : ''}+amb);
   // woods from afar are bark and needles, close by they are snow striped with the shadows of trunks
   vec3 wood=mix(vec3(${M.rocky ? '.062,.068,.064' : '.158,.143,.137'}),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*mix(2.1,.92,sun); // in shade the snow between the trunks does the lighting
-  float dap=mix(.42,smoothstep(.40,.72,vn(vec2(q.x/1.5,q.y/16.))),k0)*mix(1.,.45,con); vec3 flr=SNOWA*mix(.86,.60,con)*(1.-.25*smoothstep(-.1,.4,n1))*(SUNC*nl*sun*dap+amb*mix(.80,.55,con));
+  float dap=mix(.42,smoothstep(.40,.72,vn(vec2(q.x/1.5,q.y/16.))),k0)*mix(1.,.45,con); vec3 flr=SNOWA*mix(.86,.60,con)*(1.-.25*smoothstep(-.1,.4,n1))*(SUNC*nl*sun*dap${M.polish ? '*COOL' : ''}+amb*mix(.80,.55,con));
   ${M.rocky ? 'vec3 st=ROCKA(n1*k1+.6*n2*k2+n3)*exp((tone-.5)*1.4)*(SUNC*nl*sun+amb); snow=mix(snow,st,rock); vec3 all=mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,1.-con); ' + (M.lakes ? 'if(lake>0.) all=mix(all,water(p,rd,t),lake); ' : '') + 'return all; }' : 'return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); }'}
 float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.16; }
 ${M.rocky ? ROCKY : ''}void main(){
@@ -116,8 +118,8 @@ ${M.rocky ? ROCKY : ''}void main(){
   sl+=det*rough*.95+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
   ${M.polish ? `// what the wind has laid down: long low drifts with one steep side, ripples across it, and the grains themselves close to the eye. Groomed snow keeps little of it
   vec2 wd=vec2(.864,.503), wq=vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x))); float open=(1.-.80*groom*(1.-FRESH))*(1.-ds), blown=smoothstep(-.35,.55,d2.w+.6*d4.z)*open*(1.-.6*can);
-  float a1=wq.x*TAU/5.6+2.6*d2.z+1.7*d4.w+.22*wq.y*d4.z, a2=wq.x*TAU/.62+3.2*d1.z+2.2*d2.w+.9*d3.z*g3, k1=ow(5.6,fp), k2=ow(.62,fp);
-  float drift=sin(a1)+.38*sin(2.*a1+.9), rip=(sin(a2)+.45*sin(2.*a2+.9))*k2*blown*smoothstep(-.5,.5,d1.w+.4*d3.w*g3); sl+=wd*(drift*k1*(.075+.085*open)+rip*.17*(.45+.55*open));
+  float a1=wq.x*TAU/5.6+2.6*d2.z+1.7*d4.w, a2=wq.x*TAU/.62+3.2*d1.z+2.2*d2.w+.9*d3.z*g3, k1=ow(5.6,fp), k2=ow(.62,fp);
+  float drift=(sin(a1)+.38*sin(2.*a1+.9))*(.35+.65*smoothstep(-.45,.5,d1.w+.5*d2.w)), rip=(sin(a2)+.45*sin(2.*a2+.9))*k2*blown*smoothstep(-.5,.5,d1.w+.4*d3.w*g3); sl+=wd*(drift*k1*(.075+.085*open)+rip*.17*(.45+.55*open));
   float g6=1.-smoothstep(.0005,.0030,fp); vec4 d6=g6>0.?textureLod(uGrain,w/.115+.6,max(0.,log2(fp*4450.)))*2.-1.:vec4(0.); sl+=d6.xy*g6*.15*(1.-.3*rib); ` : ''}vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   float steep=length(sl3.xy), scrape=groom*smoothstep(.10,.75,d2.w*.7+d4.w*.8+steep*1.1-.35)*(1.-.5*rib)*old;
   float loose=1.-groom*.75*(1.-.8*FRESH), glaze=sat(.55*scrape+.35*ds*(1.-loose));
@@ -127,7 +129,7 @@ ${M.rocky ? ROCKY : ''}void main(){
   // under the trees: litter, twigs and shade
   float lit2=can*(1.-groom); float bits=smoothstep(.50,.86,d3.w*.6+d1.w*.6+.35*d5.w*g5)*lit2; alb=mix(alb,vec3(.13,.095,.065),bits*.55*near);
   vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);
-  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis${M.polish ? '*(1.-.82*inner)*mix(vec3(.70,.765,.895),vec3(.82,.85,.90),WARM/3.2)' : ''}+alb*skyAmb(N)*${M.polish ? 'mix(vec3(.865,.925,1.075),vec3(.93,.955,1.03),vis)' : 'vec3(.90,.95,1.)'}*ao+alb*lamps(vP,N,0.)*ao;
+  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis${M.polish ? '*(1.-.82*inner)*COOL' : ''}+alb*skyAmb(N)*${M.polish ? 'mix(vec3(.865,.925,1.075),vec3(.93,.955,1.03),vis)' : 'vec3(.90,.95,1.)'}*ao+alb*lamps(vP,N,0.)*ao;
   if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);${M.polish ? `
   if(t<46.&&uFx>0.){ vec3 h=normalize(uSun-rd); float s=glitter(vP+7.3,N,h,fp*1.5)*(1.-smoothstep(26.,46.,t)), hue=h21(floor(p/.05)); c+=SUNC*uFx*s*(2.4+5.*lip)*vis*(1.-inner)*(.65+.35*cos(TAU*(hue+vec3(0.,.33,.67)))); } // now and then a larger crystal flashes in a colour
   c+=SNOWA*SUNC*lip*vis*.24;` : ''}
