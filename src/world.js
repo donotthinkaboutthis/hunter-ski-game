@@ -63,6 +63,9 @@ export class World {
     for (const l of info.lifts) if (l.k !== 'magic_carpet') for (const [a, b] of [[l.p[0], l.p[1]], [l.p.at(-1), l.p.at(-2)]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / L, v = (b[1] - a[1]) / L; this.trees(a[0] - 12, a[1] - 12, a[0] + 12, a[1] + 12, t => { const x = T.x[t] - a[0], z = T.z[t] - a[1], s = x * u + z * v, q = Math.abs(x * v - z * u); if (q < 9.4 && Math.abs(s) < 3 || q < 4.6 && s > -5 && s < 11) T.h[t] = .01; }); }
     this.posts = []; this.postAt = new Map(); // lift towers, guns and signs: x, z, radius
     this.lanes(); this.fresh = 0; this.park = new Park(this);
+    // the strips of trees between the runs are true to the survey now, so where a rail or a jump is only a guess, it wins
+    if (M.polish) { const free = (x, z, dx, dz, a, b, r) => this.trees(Math.min(x + dx * a, x + dx * b) - r, Math.min(z + dz * a, z + dz * b) - r, Math.max(x + dx * a, x + dx * b) + r, Math.max(z + dz * a, z + dz * b) + r, t => { const u = T.x[t] - x, v = T.z[t] - z, s = u * dx + v * dz; if (s > a && s < b && Math.abs(u * dz - v * dx) < r) T.h[t] = .01; });
+      for (const f of this.park.rails) free(f.p[0][0], f.p[0][2], f.dx, f.dz, -14, f.L + 12, 3.4); for (const f of this.park.jumps) free(f.x, f.z, f.dx, f.dz, -12, f.len + 4, f.w + 2.5); }
   }
   // the trees of a big mountain: how many stand in each square of 64 m, then for each its step south, its place east, and height with kind
   unfold(p, n) {

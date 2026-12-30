@@ -106,24 +106,31 @@ ${M.rocky ? ROCKY : ''}void main(){
   float g3=1.-smoothstep(.006,.03,fp), g5=1.-smoothstep(.0012,.005,fp), rough=mix(1.,.34,groom);
   vec2 det=.95*d1.xy+.7*d4.xy+.8*d2.xy+.75*g3*d3.xy+.55*g5*d5.xy; float cav=sat(.55+.30*d1.z+.18*d2.z+.16*d3.z*g3);
   // tracks cut by the skis
-  float ds=0.,dep=0.; vec2 ts=vec2(0.); float tv=1.-smoothstep(uTrackC.z*.80,uTrackC.z*.94,max(abs(p.x-uTrackC.x),abs(p.y-uTrackC.y)));
-  if(tv>0.&&fp<.30){ float e=max(.045,fp); float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b*sat(.25+1.1*cav+.5*d5.z))*tv; dep=sat(-c0/.12)*tv; }
+  float ds=0.,dep=0.; vec2 ts=vec2(0.); ${M.polish ? 'float tq=max(abs(p.x-uTrackC.x),abs(p.y-uTrackC.y))/uTrackC.z, tv=1.-smoothstep(.36,.94,tq);' : 'float tv=1.-smoothstep(uTrackC.z*.80,uTrackC.z*.94,max(abs(p.x-uTrackC.x),abs(p.y-uTrackC.y)));'}
+  ${M.polish ? 'float inner=0.,lip=0.; ' : ''}if(tv>0.&&fp<.30){ float e=max(.045,fp)${M.polish ? '+.10*smoothstep(.30,.94,tq)' : ''}; float c0=trk(p); ts=vec2(trk(p+vec2(e,0.))-trk(p-vec2(e,0.)),trk(p+vec2(0.,e))-trk(p-vec2(0.,e)))/(2.*e)*tv; vec4 tt=texture(uTrack,p/(2.*uTrackC.z)); ds=max(tt.r,tt.b*sat(.25+1.1*cav+.5*d5.z))*tv; dep=sat(-c0/.12)*tv;${M.polish ? ` // a groove lies below the snow: the wall towards the sun is in shade and throws it across the floor, the crest on the far side shines
+    vec2 sd=normalize(uSun.xz); float tn=uSun.y/max(length(uSun.xz),.05), wall=dot(ts,sd), hid=max(trk(p+sd*.07)-c0-.07*tn,trk(p+sd*.16)-c0-.16*tn); inner=max(smoothstep(.004,.035,hid),.8*sat(wall*1.5-.12)*smoothstep(.02,.35,dep))*tv; lip=tt.g*sat(.45-wall*1.4)*(1.-inner)*tv;` : ''} }
   // corduroy left by the groomer, ribs running down the trail
   vec2 lc=texture(uLane,u).rg; float lane=lc.x, comb=smoothstep(.55,.95,lc.y), across=lane+.10*d2.z+.05*d1.z; vec2 lg=vec2(dFdx(lane),dFdy(lane)); float lw=length(lg); vec2 gx=vec2(texture(uLane,u+vec2(1./${NX}.,0.)).r-lane,texture(uLane,u+vec2(0.,1./${NZ}.)).r-lane)*${1 / CELL}; gx/=max(length(gx),.2);
   float worn=smoothstep(-.55,.25,d4.w+.5*d2.w), rib=groom*comb*(1.-ds)*(1.-smoothstep(.006,.017,lw))*worn, ph=across*TAU/.085;
   float ps=abs(fract(lane/4.6)-.5)*4.6, seam=groom*comb*(1.-ds)*(1.-smoothstep(.03,.12,ps))*ow(.3,lw); float old=1.-.92*FRESH; rib*=old; seam*=old; // new snow fills the ribs
   sl+=det*rough*.95+clamp(ts,-2.2,2.2); sl+=gx*(.20*rib*sin(ph)+.22*seam*sign(fract(lane/4.6)-.5));
-  vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
+  ${M.polish ? `// what the wind has laid down: long low drifts with one steep side, ripples across it, and the grains themselves close to the eye. Groomed snow keeps little of it
+  vec2 wd=vec2(.864,.503), wq=vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x))); float open=(1.-.80*groom*(1.-FRESH))*(1.-ds), blown=smoothstep(-.35,.55,d2.w+.6*d4.z)*open*(1.-.6*can);
+  float a1=wq.x*TAU/5.6+2.6*d2.z+1.7*d4.w+.22*wq.y*d4.z, a2=wq.x*TAU/.62+3.2*d1.z+2.2*d2.w+.9*d3.z*g3, k1=ow(5.6,fp), k2=ow(.62,fp);
+  float drift=sin(a1)+.38*sin(2.*a1+.9), rip=(sin(a2)+.45*sin(2.*a2+.9))*k2*blown*smoothstep(-.5,.5,d1.w+.4*d3.w*g3); sl+=wd*(drift*k1*(.075+.085*open)+rip*.17*(.45+.55*open));
+  float g6=1.-smoothstep(.0005,.0030,fp); vec4 d6=g6>0.?textureLod(uGrain,w/.115+.6,max(0.,log2(fp*4450.)))*2.-1.:vec4(0.); sl+=d6.xy*g6*.15*(1.-.3*rib); ` : ''}vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   float steep=length(sl3.xy), scrape=groom*smoothstep(.10,.75,d2.w*.7+d4.w*.8+steep*1.1-.35)*(1.-.5*rib)*old;
   float loose=1.-groom*.75*(1.-.8*FRESH), glaze=sat(.55*scrape+.35*ds*(1.-loose));
   vec3 alb=SNOWA*mix(vec3(1.),vec3(.90,.935,.98),smoothstep(-.2,.6,d1.w)*.7)*mix(vec3(.90,.94,.985),vec3(1.015),cav);
   alb*=mix(vec3(1.),vec3(.80,.88,.95),glaze); alb*=1.-vec3(.12,.07,.02)*ds*(.5+.5*dep); alb=mix(alb,vec3(.10,.27,.72),pk.w*(.62+.25*d3.w)*(1.-.75*FRESH)); // blue dye on the lips
-  float lit=mix(.55,1.,cav), ao=clamp(1.-sl3.z*.0-can*.42,0.,1.)*clamp(1.+sl3.z*-.55,.62,1.12)*(1.-.40*dep)*mix(.84,1.04,cav);
+  ${M.polish ? `alb*=mix(vec3(1.),vec3(.88,.905,.985),sat(.5-.5*drift*k1)*(.55+.45*open))*(1.+.035*d6.z*g6); alb=mix(alb,SNOWA*vec3(.72,.83,1.0),inner*.55); alb=mix(alb,vec3(1.12,1.13,1.14),lip*.9); ` : ''}float lit=mix(.55,1.,cav), ao=clamp(1.-sl3.z*.0-can*.42,0.,1.)*clamp(1.+sl3.z*-.55,.62,1.12)*(1.-.40*dep)*mix(.84,1.04,cav);
   // under the trees: litter, twigs and shade
   float lit2=can*(1.-groom); float bits=smoothstep(.50,.86,d3.w*.6+d1.w*.6+.35*d5.w*g5)*lit2; alb=mix(alb,vec3(.13,.095,.065),bits*.55*near);
   vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);
-  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.90,.95,1.)*ao+alb*lamps(vP,N,0.)*ao;
-  if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
+  vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis${M.polish ? '*(1.-.82*inner)*mix(vec3(.70,.765,.895),vec3(.82,.85,.90),WARM/3.2)' : ''}+alb*skyAmb(N)*${M.polish ? 'mix(vec3(.865,.925,1.075),vec3(.93,.955,1.03),vis)' : 'vec3(.90,.95,1.)'}*ao+alb*lamps(vP,N,0.)*ao;
+  if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);${M.polish ? `
+  if(t<46.&&uFx>0.){ vec3 h=normalize(uSun-rd); float s=glitter(vP+7.3,N,h,fp*1.5)*(1.-smoothstep(26.,46.,t)), hue=h21(floor(p/.05)); c+=SUNC*uFx*s*(2.4+5.*lip)*vis*(1.-inner)*(.65+.35*cos(TAU*(hue+vec3(0.,.33,.67)))); } // now and then a larger crystal flashes in a colour
+  c+=SNOWA*SUNC*lip*vis*.24;` : ''}
   ${M.polish ? `{ // light that went into the snow comes out again: blue where it had a long way, in cut tracks, in shade close to the sun and through thin crests
     float fw=max(dot(rd,uSun),0.), edge=vis*(1.-vis)*4., thin=sat(-dot(N,uSun)*2.+.35)*smoothstep(.0,.6,length(det)*rough+dep), gz=1.-max(dot(N,-rd),0.);
     c+=SNOWA*SUNC*uFx*(vec3(.006,.022,.050)*edge+vec3(.010,.040,.085)*dep*(.35+.65*vis)+vec3(.05,.095,.15)*thin*fw*fw*vis+vec3(.020,.026,.032)*pow(gz,3.)*fw*fw*fw*vis);
@@ -146,7 +153,7 @@ export class Tracks {
     const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.max * 18), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(this.max * 24), 4).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide,
       vertexShader: 'in vec4 aV; out vec4 v; void main(){ v=aV; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: 'precision highp float; in vec4 v; layout(location=0) out vec4 o; void main(){ float x=abs(v.x); float in_=1.-smoothstep(v.w,v.w+.25,x); float lip=smoothstep(v.w,v.w+.18,x)*(1.-smoothstep(.72,1.,x)); o=vec4(in_*v.y,lip*v.y,in_*v.z,1.); }' });
+      fragmentShader: 'precision highp float; in vec4 v; layout(location=0) out vec4 o; void main(){ float x=abs(v.x); float in_=1.-smoothstep(v.w,v.w+.25,x); float lip=smoothstep(v.w,v.w+.18,x)*(1.-smoothstep(.72,1.,x)); o=vec4(in_*v.y,lip*' + (M.polish ? 'min(1.,v.y*(.75+.55*v.z)+.10*v.z)' : 'v.y') + ',in_*v.z,1.); }' });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.scene.add(this.mesh);
   }
   // a..b in metres; w half width; depth 0..1; scrape 0..1

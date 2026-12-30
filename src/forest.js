@@ -9,6 +9,7 @@ import { M, packed, W, H, MID, clamp, smooth } from './world.js';
 const load = (url, srgb, mip = true) => new Promise((ok, no) => new THREE.TextureLoader().load(url, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; ok(t); }, undefined, no));
 // INNER: on a big mountain single trees of the survey give way to stands from here on too
 const NEAR = 62, FADE = 12, SIZE = 125, STANDS = 6200, SWAP = 560, INNER = M.inner ?? 0, WOODS = M.woods, ROWS = Math.max(...WOODS.map(k => k.row)) + 1;
+const hand = M.polish ? H => `(${NEAR}.*clamp(${H}/18.,.5,1.))` : () => `${NEAR}.`; // small trees hand over to their cards sooner: they are many, and cost as much as the tall
 export const ROW = 2048; // trees per line of the texture that holds them all
 const TREELIT = /* glsl */`
 vec3 treeLit(vec3 alb,vec3 N,vec3 P,vec3 rd,float hf,float shade,float leaf,float vis){
@@ -65,7 +66,7 @@ export class Forest {
   far(fc, fn) {
     const { w } = this, T = w.tree, cells = new Map(), out = (x, z) => x < 0 || z < 0 || x >= W || z >= H; let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < w.nTree; i++) { const x = T.x[i], z = T.z[i], k = out(x, z) ? 1e5 + ((x + 1000) / 280 | 0) + ((z + 1000) / 280 | 0) * 64 : (x / SIZE | 0) + (z / SIZE | 0) * 64; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); }
-    const o = { rows: ROWS, half: '.265', leaf: M.leaf, w: 4096, h: 2048, fade: `smoothstep(${NEAR - FADE}.,${NEAR}.,d)`, ...M.cards },
+    const o = { rows: ROWS, half: '.265', leaf: M.leaf, w: 4096, h: 2048, fade: M.polish ? `smoothstep(${hand('H')}-${FADE}.,${hand('H')},d)` : `smoothstep(${NEAR - FADE}.,${NEAR}.,d)`, ...M.cards },
       near = this.near0 = this.set(this.card(fc, fn, INNER ? { ...o, fade: o.fade + `*(1.-smoothstep(${INNER + 40}.,${INNER + 160}.,d))` } : o), { reach: q => 420 + 480 * q, most: 2.6, to: INNER ? INNER + 160 : 1e9 }), belt = this.set(this.card(fc, fn, { ...o, fade: o.fade + `*(1.-smoothstep(${SWAP + 20}.,${SWAP + 90}.,d))` }), { reach: () => 900, most: 1, to: SWAP + 90 });
     for (const [key, a] of cells) {
       for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
@@ -99,7 +100,7 @@ export class Forest {
   near(atlas, meta, bin) {
     const vert = shadow => /* glsl */`in vec3 aN; in float aO; in vec4 aT; in vec4 aS; uniform float uGust; out vec2 vU; out vec3 vN,vP; out float vHf,vO; flat out vec4 vM;
       void main(){ float c=cos(aS.x*6.2832),s=sin(aS.x*6.2832); mat2 R=mat2(c,s,-s,c); vec3 p=position; float hf=p.y/aS.z; float k=aT.w/aS.z; p*=k; p.xz*=mix(.92,1.15,aS.w); p.xz=R*p.xz;
-        float sway=sin(uTime*(1.3+1.1*uGust)+aS.x*40.+p.y*.3)*(.012+.030*uGust)*hf*hf*aT.w*.25+uGust*hf*hf*aT.w*.012; p.x+=sway; vP=p+aT.xyz; vN=aN; vN.xz=R*vN.xz; vHf=hf; vO=aO; vU=uv; float d=distance(uFocus.xz,aT.xz); vM=vec4(aS.y,1.-smoothstep(${NEAR - FADE}.,${NEAR}.,d),aS.w,0.);
+        float sway=sin(uTime*(1.3+1.1*uGust)+aS.x*40.+p.y*.3)*(.012+.030*uGust)*hf*hf*aT.w*.25+uGust*hf*hf*aT.w*.012; p.x+=sway; vP=p+aT.xyz; vN=aN; vN.xz=R*vN.xz; vHf=hf; vO=aO; vU=uv; float d=distance(uFocus.xz,aT.xz); vM=vec4(aS.y,1.-smoothstep(${M.polish ? hand('aT.w') + `-${FADE}.` : `${NEAR - FADE}.`},${hand('aT.w')},d),aS.w,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
     const mat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, alphaToCoverage: true, vert: vert(false), frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vN,vP; in float vHf,vO; flat in vec4 vM; uniform sampler2D uA;
       void main(){ if(1./gl_FragCoord.w<mix(1.4,6.,h21(gl_FragCoord.xy))) discard;  vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
@@ -134,7 +135,7 @@ export class Forest {
     const T = this.w.tree, R = NEAR + 4, A = this.around;
     if (this.last.distanceToSquared(eye) > 9) {
       this.last.copy(eye); A.length = 0; this.w.trees(eye.x - R, eye.z - R, eye.x + R, eye.z + R, t => {
-        const x = T.x[t], z = T.z[t]; if (Math.hypot(x - eye.x, z - eye.z) > R) return; const s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; A.push({ x, y: T.y[t], z, h: T.h[t], turn: s * 7 % 1, leaf: WOODS[T.k[t]].leaf, dense: this.w.dense(x, z), kind: this.kinds[WOODS[T.k[t]].from + (s * 4 | 0)], d: 0 }); });
+        const x = T.x[t], z = T.z[t]; if (Math.hypot(x - eye.x, z - eye.z) > (M.polish ? NEAR * clamp(T.h[t] / 18, .5, 1) + 4 : R)) return; const s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; A.push({ x, y: T.y[t], z, h: T.h[t], turn: s * 7 % 1, leaf: WOODS[T.k[t]].leaf, dense: this.w.dense(x, z), kind: this.kinds[WOODS[T.k[t]].from + (s * 4 | 0)], d: 0 }); });
     }
     const L = light.matrixWorldInverse.elements, put = (o, t) => { if (o.n >= o.cap) return; const i = o.n++; o.T.setXYZW(i, t.x, t.y, t.z, t.h); o.S.setXYZW(i, t.turn, t.leaf, t.kind.H, t.dense); }, s = this.sp; for (const K of this.kinds) K.view.n = K.cast.n = 0;
     for (const t of A) t.d = Math.hypot(t.x - C.x, t.z - C.z); A.sort((a, b) => a.d - b.d);

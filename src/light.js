@@ -26,7 +26,7 @@ vec3 air(vec3 c,vec3 o,vec3 d,float t){
   vec3 T=exp(-t*CLEAR*vec3(2.3,3.3,5.2)*1e-5); float mu=max(dot(d,uSun),0.);
   c=c*T+(AIR+SUNC*(.03*mu*mu+.10*pow(mu,14.)))*(1.-T);
   float k=clamp(d.y*t/140.,-14.,14.), f=abs(k)<1e-3?1.:(1.-exp(-k))/k, pt=1.1e-4*MISTK*exp(-(o.y-${M.mist}.)/140.)*t*f*smoothstep(150.,900.,t);
-  c=mix(c,MIST+SUNC*(.02+.08*mu*mu*mu*mu),1.-exp(-pt)); if(FOGD>0.) c=mix(c,FOG+SUNC*(.05+.40*pow(mu,6.)),1.-exp(-t*FOGD)); return c; }
+  ${M.polish ? 'pt+=1.15e-4*smoothstep(30.,700.,t)*min(t,1600.)*(.55+.45*DIRECT)*exp(-max(d.y,0.)*6.); ' : ''}c=mix(c,MIST+SUNC*(.02+.08*mu*mu*mu*mu),1.-exp(-pt)); if(FOGD>0.) c=mix(c,FOG+SUNC*(.05+.40*pow(mu,6.)),1.-exp(-t*FOGD)); return c; }
 // the flame of the rocket: where it is and how bright
 vec3 fire(vec3 P,vec3 N){ if(uFire.w<=0.) return vec3(0.); vec3 d=uFire.xyz-P; float q=dot(d,d); return vec3(1.,.47,.15)*uFire.w*(.2+.8*max(0.,dot(N,d))*inversesqrt(q+.01))/(.6+q); }
 // the floods on their poles: r how bright, gb where the light comes from

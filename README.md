@@ -73,7 +73,9 @@ copied again. `tools/site.json` says which mountains are out, where their pages 
 Hunter Mountain:
 
 - Terrain: 1 m USGS 3DEP lidar survey, smoothed to a 2 m grid
-- Trees: 144,637 on the ski area, placed and sized from the lidar point cloud, and more around it from satellite tree cover
+- Trees: 213,438 on the ski area. About 150,000 stand under a crown top the laser saw, the rest fill crowns it saw between them so that the woods end where they
+  really end. Conifer or hardwood is read from a winter satellite image in 10 m squares, so single trees can be wrong. More trees around it from satellite tree cover
+- Trail edges and widths: open snow in the lidar survey of 2018, reached from the trail lines of the map (`tools/edges.py`). Runs cut or widened since then may differ
 - Trails, lifts and buildings: OpenStreetMap data through Overture Maps
 - Mountains out to 10 km: 10 m USGS 3DEP heights, with conifers, bare hardwoods and open snow told apart in a Sentinel-2 image from February 2026
 - Buildings: footprints from the map, heights and roofs from lidar, facades modelled by hand after photos
@@ -104,6 +106,22 @@ Portillo has no terrain park, the small one there is made up.
 
 Trail widths, moguls, grooming, signs, facades and lift details are approximations. So are the order and the sizes of the jumps and rails, which the
 mountain changes all winter.
+
+## Carrying Hunter's changes to the other mountains
+
+Hunter is the test. Nothing below has reached the other fifteen yet.
+
+1. Set `polish: true` in the mountain's `mountain.js`. That turns on `src/juice.js`, `src/fx.js` and everything marked `M.polish` (in `src/spray.js`: `HILL.polish`):
+   the snow (wind drifts, ripples, grain, coloured crystals, cooler sun), carved tracks, the four kinds of powder, three depths of snowfall, haze, soft
+   shadows, and small trees that change to flat pictures sooner. It also draws grains, paint drops and sparks, which face away from the camera without it.
+2. Measure the runs before touching them: from trunk to trunk against the open snow in the survey. Hunter was 67 m against 41 m on average, and 47 m afterwards
+   (crowns reach in by some metres).
+3. Redo the woods the way `tools/edges.py` does: no closing or rounding of the open snow, narrow strips and islands between runs kept, under a lift only
+   cables and towers removed, groomed snow only where it can be reached from a trail line, no snow blobs past the end of a line, trail lines in the middle of
+   their opening, last row of trunks one crown radius inside the edge, kinds from near infrared less red divided by tree cover.
+   Elsewhere than in the United States the canopy map is a metre coarse and read by a network, so narrow strips may be missing there.
+4. Look at the number of triangles in a picture (at Hunter it rose by a tenth), ride every run, and check that rails and jumps are clear of trees.
+5. A new mountain-wide change must leave the shader text of mountains without `polish` as it was, until they are switched over.
 
 ## Layout
 
