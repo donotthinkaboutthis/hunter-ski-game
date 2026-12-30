@@ -2,7 +2,7 @@
 // for a while. The push itself is in ride.js, here are the motors, their flames, the light they throw and the snow they blow up.
 import * as THREE from '../vendor/three.module.js';
 import { material, U } from './light.js';
-import { clamp, lerp, smooth } from './world.js';
+import { M, clamp, lerp, smooth } from './world.js';
 import { Builder, lin } from './build.js';
 import { V } from './rider.js';
 import { steel, solid } from './paint.js';
@@ -20,9 +20,9 @@ export class Rocket {
     const g = new THREE.BufferGeometry(), p = [], q = [], ix = []; for (const k of [0, 1]) for (const glow of [0, 1]) { const o = p.length / 3; p.push(-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0); for (let i = 0; i < 4; i++) q.push(k, glow); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(ix);
     this.at = [V(), V()]; this.way = V(0, -1, 0); this.burn = new THREE.Vector2(0, 1);
     this.fire = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uAt: { value: this.at }, uWay: { value: this.way }, uBurn: { value: this.burn } },
-      vert: /* glsl */`in vec2 aQ; uniform vec3 uAt[2], uWay; out vec2 u; flat out vec2 k; void main(){ vec3 a=uAt[int(aQ.x)], w; k=aQ; u=position.xy; if(aQ.y>.5){ u.y=u.y*2.-1.; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); w=a+uWay*.12; w+=(R*u.x+T*u.y)*.34+normalize(cameraPosition-w)*.05; } else { vec3 s=normalize(cross(uWay,normalize(cameraPosition-a-uWay*.5))); w=a+uWay*(position.y*1.04-.02)+s*u.x*.15; } gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      vert: /* glsl */`in vec2 aQ; uniform vec3 uAt[2], uWay; out vec2 u; flat out vec2 k; void main(){ vec3 a=uAt[int(aQ.x)], w; k=aQ; u=position.xy; if(aQ.y>.5){ u.y=u.y*2.-1.; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); w=a+uWay*.12; w+=(R*u.x+T*u.y)*${M.polish ? '.62' : '.34'}+normalize(cameraPosition-w)*.05; } else { vec3 s=normalize(cross(uWay,normalize(cameraPosition-a-uWay*.5))); w=a+uWay*(position.y*1.04-.02)+s*u.x*.15; } gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
       frag: /* glsl */`in vec2 u; flat in vec2 k; uniform vec2 uBurn; float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
-      void main(){ if(k.y>.5){ float r=dot(u,u); if(r>1.) discard; float a=pow(1.-r,4.)*uBurn.x; outC=vec4(vec3(1.7,.72,.20)*a*uBurn.y,a*.10); return; }
+      void main(){ if(k.y>.5){ float r=dot(u,u); if(r>1.) discard; float a=${M.polish ? '(pow(1.-r,12.)+.30*(1.-r)*(1.-r))' : 'pow(1.-r,4.)'}*uBurn.x; outC=vec4(vec3(1.7,.72,.20)*a*uBurn.y,a*.10); return; }
         float s=u.y, x=abs(u.x)*.15, n=.6*vn(vec2(u.x*3.+k.x*7.3,s*5.-uTime*19.))+.4*vn(vec2(u.x*7.-k.x*3.1,s*12.-uTime*33.)), R=max(.002,mix(.044,.080,smoothstep(0.,.25,s))*pow(max(0.,1.-s),.55)*(.70+.60*n));
         float body=smoothstep(R,R*.25,x)*smoothstep(0.,.03,s), core=smoothstep(R*.60,0.,x)*smoothstep(.66,.05,s)*(.74+.26*cos(s*44.)); // the bright knots of a fast jet
         vec3 c=mix(vec3(4.4,.95,.13),vec3(6.4,3.1,.75),body*(1.-s))*body+vec3(5.2,5.8,7.6)*core; outC=vec4(c*uBurn.y,body*(.86-.50*s)); }` })); this.fire.frustumCulled = false; this.fire.renderOrder = 63; this.fire.visible = false; this.group.add(this.body, this.fire);

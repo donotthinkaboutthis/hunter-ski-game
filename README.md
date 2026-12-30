@@ -110,6 +110,8 @@ mountain changes all winter.
 - `src/` game code (three.js, no bundler). `main.js` ties it together
 - `mountains/<name>/` everything that belongs to one mountain: its settings, survey data, trees and lodges
 - `src/hill.js` what the fourteen mountains share: their woods, trail signs, park layouts and data files
+- `src/juice.js` extra polish that a mountain turns on with `polish: true` in its `mountain.js`: forgiving jump timing, a blink of a pause on hard blows,
+  sparks, falling branch snow and points that float up. Only Hunter Mountain has it so far
 - `mountain.js` picks the mountain, `assets/` riders and fonts, `vendor/` three.js
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
 - `tools/hill/` builds a mountain from its entry in `hills.py`: `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,

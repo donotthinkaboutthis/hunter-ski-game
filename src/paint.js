@@ -102,7 +102,7 @@ export class Paint {
   strike(t, at, b) {
     if (t.wild) return this.wild.shot(t.a, at, b); const a = t.a, f = a.fig; if (!t.still) { a.r.y = t.y; f.pose(a.r, this.w, .05); this.p.write(a, f.B, t.x, t.y, t.z); a.age = 0; } // as they are at this very moment
     const base = V(t.x, t.y, t.z), dir = b.v.clone().normalize(), c = b.c; this.hits++; const far = at.distanceTo(b.from), mid = V(t.x, at.y, t.z), p = mid.addScaledVector(V(at.x - t.x, 0, at.z - t.z).addScaledVector(dir, -.3).setY(0).normalize(), .15); this.mark(a, p, base, c); this.burst(p, b.v, c, 34);
-    let kind = way(Math.random()); if (t.low || a.bare && kind === 'goodbye' && Math.random() < .5) kind = 'flop'; if (t.air && kind === 'goodbye') kind = 'yard'; const doll = this.fell(t, V(t.vx, t.vy, t.vz), dir, kind), W = WAYS[kind], pts = Math.round((100 + Math.max(0, far - 10) * 2 + W.v + (t.air ? 150 : 0)) / 10) * 10; this.best = Math.max(this.best, far); this.said.push({ type: 'hit', kind, name: t.air ? 'Shot out of the air' : W.n, far, pts, doll });
+    let kind = way(Math.random()); if (t.low || a.bare && kind === 'goodbye' && Math.random() < .5) kind = 'flop'; if (t.air && kind === 'goodbye') kind = 'yard'; const doll = this.fell(t, V(t.vx, t.vy, t.vz), dir, kind), W = WAYS[kind], pts = Math.round((100 + Math.max(0, far - 10) * 2 + W.v + (t.air ? 150 : 0)) / 10) * 10; this.best = Math.max(this.best, far); this.said.push({ type: 'hit', kind, name: t.air ? 'Shot out of the air' : W.n, at: { x: t.x, y: t.y, z: t.z }, far, pts, doll });
   }
   // somebody goes down: v how fast they were going, dir where the push comes from
   fell(t, v, dir, kind) {

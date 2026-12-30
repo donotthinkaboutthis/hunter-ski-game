@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
 import { BONES, rig } from './rider.js';
-import { lerp } from './world.js';
+import { M, lerp } from './world.js';
 
 const COL = 72, ROWS = 1280, LODS = [0, 1, 2];
 const VERT = /* glsl */`in vec4 aN,aI,aW; in vec4 aT; in vec2 aR; uniform highp sampler2D uT; out vec3 vP,vN,vQ; out float vO; flat out vec3 vA,vA2; flat out vec4 vK,vS0,vS1;
@@ -50,7 +50,7 @@ void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, N=normali
   for(int i=0;i<2;i++){ vec4 s=i==0?vS0:vS1; if(s.w<.5) continue; vec3 o=q-s.xyz; if(dot(o,o)>.12) continue; float w=.034*vn(q*38.+s.w)+.020*vn(q*90.), d=.092+w-length(o*vec3(1.,.9,.75)), run=min(.010+.004*sin(s.w*7.)-abs(o.x-.022-.006*sin(q.y*40.)),min(-o.y,o.y+.17))-step(.16,abs(o.z))*1.; float a2=smoothstep(-.004,.006,max(d,run)); alb=mix(alb,INK[int(s.w+.5)-1],a2); sn*=1.-a2; spec=mix(spec,.12,a2); gloss=mix(gloss,60.,a2); }
   float vis=sunAt(vP+N*.018+uSun*.02,.0004); if(distance(vP.xz,uFocus.xz)<38.) vis*=smoothstep(0.,.06,bakedWide(vP.xz)); vis*=mix(1.,smoothstep(-.02,.10,dot(N,uSun)),.5);
   vec3 c=sunShade(N,alb,rd,wrap,sn,spec,gloss,sheen)*vis*mix(1.,ao,.35)+alb*snowAmb(N,.25+.6*vis)*ao+alb*lamps(vP,N,1.)*ao; if(fr>0.){ float f=fr+(1.-fr)*pow(1.-max(dot(N,-rd),0.),5.)*.6; c=mix(c,envm(reflect(rd,N))*(k==5?mix(vec3(.20,.17,.17),vec3(.26,.40,.58),smoothstep(1.59,1.67,q.y)):vec3(1.)),f*mix(.4,1.,ao)); }
-  outC=vec4(air(c,cameraPosition,rd,t),1.); }`;
+  ${M.polish ? `{ float e=pow(1.-max(dot(N,-rd),0.),3.); c+=(alb*.55+.05)*e*ao*(SUNC*vis*.42*smoothstep(-.2,.9,dot(rd,uSun))+SKY0*.40); } // light from behind draws the outline\n  ` : ''}outC=vec4(air(c,cameraPosition,rd,t),1.); }`;
 const col = s => new THREE.Color(s);
 
 export class People {

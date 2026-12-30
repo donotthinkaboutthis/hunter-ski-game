@@ -2,12 +2,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { material, LIGHT } from './light.js';
 import { HEIGHT } from './terrain.js';
-import { clamp, W, H } from './world.js';
+import { M as HILL, clamp, W, H } from './world.js';
 const N = 2600, M = 700, FALL = 9000;
 export class Spray {
   constructor() {
     this.p = new Float32Array(N * 4); this.v = new Float32Array(N * 3); this.l = new Float32Array(N * 2); this.i = 0; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.A = new THREE.InstancedBufferAttribute(this.p, 4).setUsage(THREE.DynamicDrawUsage); this.L = new THREE.InstancedBufferAttribute(this.l, 2).setUsage(THREE.DynamicDrawUsage); this.S = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.A); g.setAttribute('aL', this.L); g.setAttribute('aV', this.S); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aC', this.tint); g.instanceCount = N;
-    this.mesh = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vert: HEIGHT + /* glsl */`uniform sampler2D uSunMap; in vec4 aP; in vec2 aL; in vec3 aV,aC; out vec2 u; out float a; out vec3 vP; flat out float seed,vis,fade; flat out vec3 vC; flat out vec4 vG;
+    this.mesh = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, side: HILL.polish ? THREE.DoubleSide : THREE.FrontSide, /* grains, paint drops and sparks face away */ blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vert: HEIGHT + /* glsl */`uniform sampler2D uSunMap; in vec4 aP; in vec2 aL; in vec3 aV,aC; out vec2 u; out float a; out vec3 vP; flat out float seed,vis,fade; flat out vec3 vC; flat out vec4 vG;
       void main(){ u=position.xy; vC=aC; seed=aL.y; vis=0.; fade=1.; vG=vec4(0.); float k=aL.x; if(k<=0.||k>=1.){ gl_Position=vec4(2.); return; } float grain=step(.62,aL.y); float s=aP.w*mix(1.+3.2*sqrt(k),.10,grain); vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vec3 q=aP.xyz;
         float an=aL.y*40.; mat2 m=mat2(cos(an),sin(an),-sin(an),cos(an)); vec2 c=m*position.xy; vec3 w=q+(R*c.x+Up*c.y)*s; if(grain>.5){ vec3 f=normalize(cameraPosition-q),d=aV*.010; w=q+d*position.y*.8+normalize(cross(f,aV+vec3(0.,.001,0.)))*position.x*s*.75+f*.02; }
         a=mix(.30*(1.-k)*smoothstep(0.,.05,k),.85*(1.-k*k),grain); float d=distance(cameraPosition,q); a*=smoothstep(.4,1.6,d); vP=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);

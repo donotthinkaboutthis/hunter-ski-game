@@ -168,8 +168,8 @@ export class Wild {
   // hit by a ball or by a boot
   hurt(b, n, dir, how, far) {
     const g = this.g, d = this.far(b); if (b.state === 'down') { b.flinch = 1; return; } b.life -= n; b.flinch = 1; b.stun = b.kind === 'sasquatch' ? .34 : .15; b.v *= b.kind === 'sasquatch' ? .35 : .7; if (b.kind === 'sasquatch') { b.x += dir.x * .35; b.z += dir.z * .35; }
-    if (b.life <= 0 && b.state !== 'flee') { this.free(b); this.wins++; b.side = R() < .5 ? 1 : -1; b.goal = null; this.set(b, 'down'); if (b === this.foe) { this.foe = null; this.calm = 75; this.wood = 0; } g.sound.beast(b.kind, 'beaten', d); return void this.said.push({ a: b.win, b: how === 'kick' ? 'With a kick' : `From ${Math.round(far * 3.28)} ft`, pts: b.pts, tone: 1 }); }
-    g.sound.beast(b.kind, 'hit', d); this.said.push({ a: how === 'kick' ? 'Jump-kick' : 'Hit', b: b.kind === 'sasquatch' ? '' : `the ${b.kind}`, pts: how === 'kick' ? 150 : 50, tone: 1, small: how !== 'kick' });
+    if (b.life <= 0 && b.state !== 'flee') { this.free(b); this.wins++; b.side = R() < .5 ? 1 : -1; b.goal = null; this.set(b, 'down'); if (b === this.foe) { this.foe = null; this.calm = 75; this.wood = 0; } g.sound.beast(b.kind, 'beaten', d); return void this.said.push({ a: b.win, b: how === 'kick' ? 'With a kick' : `From ${Math.round(far * 3.28)} ft`, pts: b.pts, at: b, tone: 1 }); }
+    g.sound.beast(b.kind, 'hit', d); this.said.push({ a: how === 'kick' ? 'Jump-kick' : 'Hit', b: b.kind === 'sasquatch' ? '' : `the ${b.kind}`, pts: how === 'kick' ? 150 : 50, at: b, tone: 1, small: how !== 'kick' });
     if (b.state === 'maul') { if (++b.runs > 1) { this.free(b); this.set(b, 'leave'); } } else if (b.kind === 'porcupine') { if (b.state !== 'bristle') { b.prey = this.you(); b.shots = 0; this.set(b, 'bristle'); b.cool = .4; } } else if (b.kind !== 'sasquatch' && !['warn', 'charge', 'lift'].includes(b.state)) { if (d < 48 && !g.ride.limp) { b.prey = this.you(); this.set(b, 'warn'); g.sound.beast(b.kind, 'angry', d); } else { b.goal = null; this.set(b, 'flee'); } }
   }
   free(b) { const D = b.prey?.me ? this.g.me.doll : b.prey?.a?.doll; if (D) D.hold = false; }

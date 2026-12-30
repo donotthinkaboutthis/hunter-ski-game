@@ -68,3 +68,12 @@ h2{font-size:clamp(34px,5vw,58px);line-height:1;font-weight:700;margin-bottom:18
 #touch [data-k=boost]{grid-area:boost}#touch [data-k=kick]{grid-area:kick}#touch [data-k=style]{grid-area:style}#touch [data-k=fire]{grid-area:fire}#touch [data-k=jump]{grid-area:jump}#touch [data-k=brake]{grid-area:brake}#touch [data-k=tuck]{grid-area:tuck}
 @media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){#touch{right:12px;bottom:14px;gap:8px}#touch button{width:74px;height:54px;font-size:18px}#speed{left:18px;right:auto;top:68px;bottom:auto}#speed b{font-size:44px}#speed span{font-size:18px;margin-left:6px}#trail{left:14px;font-size:21px;line-height:1.08}#tname{max-width:calc(100vw - 236px)}#hint{top:36%;bottom:auto;width:92%}#toast{top:25%}}
 @media(pointer:coarse) and (max-height:500px){#touch{grid-template-areas:"boost style kick jump" ". fire brake tuck"}#map{width:124px}#toast{top:16%}}
+/* polish, on mountains that have it: pages rise into place, the readouts slide in from their edges, a headline pops, and points float up */
+.rise{position:absolute;left:0;top:0;font-size:22px;font-weight:700;line-height:1;white-space:nowrap;color:#ffe3a6;will-change:transform,opacity;pointer-events:none}.rise.big{font-size:32px;color:#ffd166}
+@media(prefers-reduced-motion:no-preference){
+.polish #title{animation:come .45s ease-out}.polish #card>*{animation:lift .4s cubic-bezier(.2,.8,.3,1) both}.polish #card>#help{animation-delay:.06s}
+.polish #speed,.polish #map{animation:lift .5s cubic-bezier(.2,.8,.3,1)}.polish #clock{animation:drop .5s cubic-bezier(.2,.8,.3,1)}
+.polish #toast.a b{animation:pop1 .3s ease-out}.polish #toast.b b{animation:pop2 .3s ease-out}
+.polish button{transition:background .15s,transform .1s}.polish #go:active,.polish .row button:active,.polish #touch button.on{transform:scale(.95)}}
+@keyframes come{from{opacity:0}}@keyframes lift{from{opacity:0;transform:translateY(22px)}}@keyframes drop{from{opacity:0;transform:translateY(-18px)}}
+@keyframes pop1{0%{transform:scale(.7)}55%{transform:scale(1.09)}}@keyframes pop2{0%{transform:scale(.7)}55%{transform:scale(1.09)}}

@@ -1,7 +1,7 @@
 // The coin game: gold on every trail, in lines, curves and slaloms, over the jumps and along the rails. Off unless it is picked in the menu.
 import * as THREE from '../vendor/three.module.js';
 import { material } from './light.js';
-import { clamp, smooth, W, H } from './world.js';
+import { M, clamp, smooth, W, H } from './world.js';
 import { measure } from './park.js';
 
 const MAX = 420, SEE = 300, SMALL = .44, BIG = .80, SPEED = { roller: 10, small: 11.5, medium: 13, large: 15, huge: 17 };
@@ -39,14 +39,20 @@ export class Coins {
       void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t,N=normalize(vN); if(dot(N,rd)>0.) N=-N; float r=length(vQ.xy), a=atan(vQ.y,vQ.x), q=abs(mod(a+TAU/12.,TAU/6.)-TAU/12.), x=r*sin(q), y=r*cos(q); // a snowflake is struck into both faces
         float e=.018+uPix*t*.6, arm=smoothstep(e,0.,x-.030)*step(y,.64), twig=smoothstep(e,0.,abs(y-.36-x*1.1)-.030)*step(x,.17)+smoothstep(e,0.,abs(y-.54-x*1.1)-.026)*step(x,.11), f=step(r,.78)*sat(arm+twig)*(1.-smoothstep(20.,70.,t));
         vec3 gold=mix(vec3(1.25,.72,.14),vec3(1.35,.95,.36),f), R=reflect(rd,N); float vis=sunAt(vP,.0006); vec3 c=gold*(room(R)*(.72+.5*f)+SUNC*vis*(.10+.22*max(dot(N,uSun),0.)+1.5*pow(max(dot(R,uSun),0.),24.))+lamps(vP,N,1.)*.8)+vec3(1.,.58,.12)*(.05+.10*NIGHT); c*=mix(1.,.72,step(.78,r)*0.+step(r,.78)*(1.-f)*.45); outC=vec4(air(c,cameraPosition,rd,t),1.); }` });
-    this.group = new THREE.Group(); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.shadow = new THREE.Mesh(g, material({ vert, side: THREE.DoubleSide, colorWrite: false, frag: 'in vec3 vP,vN,vQ; void main(){ outC=vec4(1.); }' })); this.shadow.frustumCulled = false; this.turn(false);
+    this.group = new THREE.Group(); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.group.add(this.mesh); if (M.polish) this.halo(g); this.shadow = new THREE.Mesh(g, material({ vert, side: THREE.DoubleSide, colorWrite: false, frag: 'in vec3 vP,vN,vQ; void main(){ outC=vec4(1.); }' })); this.shadow.frustumCulled = false; this.turn(false);
+  }
+  // a soft light round each coin that comes and goes, so that they stand out from the snow
+  halo(g) {
+    const h = this.hg = new THREE.InstancedBufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); h.setIndex([0, 1, 2, 0, 2, 3]); h.setAttribute('aC', this.C); h.instanceCount = 0;
+    const m = new THREE.Mesh(h, material({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vert: /* glsl */`in vec4 aC; out vec2 u; out float a; void main(){ u=position.xy; vec3 q=aC.xyz+vec3(0.,.05*sin(uTime*2.2+aC.x),0.), R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); float d=distance(cameraPosition,q); a=(.55+.45*sin(uTime*3.1+aC.x*.7+aC.z*.4))*(1.-smoothstep(60.,150.,d))*smoothstep(3.,14.,d); vec4 p=vec4(q+(R*u.x+T*u.y)*aC.w*2.1+normalize(q-cameraPosition)*aC.w*1.1,1.); gl_Position=a>0.?projectionMatrix*viewMatrix*p:vec4(2.); }`,
+      frag: 'in vec2 u; in float a; void main(){ float r=dot(u,u); if(r>1.) discard; outC=vec4(vec3(1.5,.95,.25)*(1.-r)*(1.-r)*a*mix(.62,.16,NIGHT),1.); }' })); m.frustumCulled = false; m.renderOrder = 40; this.group.add(m);
   }
   turn(on) { this.on = on; this.group.visible = this.shadow.visible = on; this.wait = 0; }
   reset() { for (const c of this.seen) c.got = false; for (const c of this.all) c.got = false; this.count = this.streak = this.value = 0; this.wait = 0; }
   // coins close enough to see, nearest first if there are too many
   update(dt, eye) {
     if (!this.on || (this.wait -= dt) > 0) return; this.wait = .2; const o = []; for (const c of this.all) { if (c.got) continue; const d = Math.abs(c.x - eye.x) + Math.abs(c.z - eye.z); if (d < SEE * 1.4) o.push([d, c]); } if (o.length > MAX) { o.sort((a, b) => a[0] - b[0]); o.length = MAX; }
-    const a = this.C.array; o.forEach(([, c], i) => { a[i * 4] = c.x; a[i * 4 + 1] = c.y; a[i * 4 + 2] = c.z; a[i * 4 + 3] = c.big ? BIG : SMALL; }); this.g.instanceCount = o.length; this.C.needsUpdate = true;
+    const a = this.C.array; o.forEach(([, c], i) => { a[i * 4] = c.x; a[i * 4 + 1] = c.y; a[i * 4 + 2] = c.z; a[i * 4 + 3] = c.big ? BIG : SMALL; }); this.g.instanceCount = o.length; if (this.hg) this.hg.instanceCount = o.length; this.C.needsUpdate = true;
   }
   // coins the rider touched, worth more the longer the row
   take(r, t) {
