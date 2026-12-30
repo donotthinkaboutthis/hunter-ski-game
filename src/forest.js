@@ -14,7 +14,7 @@ const TREELIT = /* glsl */`
 vec3 treeLit(vec3 alb,vec3 N,vec3 P,vec3 rd,float hf,float shade,float leaf,float vis){
   float snow=smoothstep(.45,.75,dot(alb,vec3(.33))); float occ=mix(mix(1.,.38,shade),1.,smoothstep(.05,.85,hf));
   float lit=vis*mix(mix(1.,.22,shade),1.,smoothstep(.25,.95,hf)); float back=pow(max(dot(rd,uSun),0.),6.)*leaf;
-  return sunShade(N,alb,rd,.35,snow*.8,0.,8.,.02)*lit+SUNC*alb*back*.8*lit+alb*snowAmb(N,.42+.3*lit)*occ*1.25+alb*lamps(P,N,hf*14.)*1.2; }`;
+  return sunShade(N,alb,rd,.35,snow*.8,0.,8.,.02)*lit+SUNC*alb*back*.8*lit+alb*snowAmb(N,.42+.3*lit)*occ*1.25+alb*lamps(P,N,hf*14.)*1.2${M.polish ? '+SUNC*alb*vec3(.86,.96,1.10)*(uFx*lit*(1.-leaf)*pow(max(dot(rd,uSun),0.),4.)*mix(.10,.55,snow)*(1.-max(dot(N,-rd),0.)*.6))' : ''}; }`; // and frost lets the low sun through
 
 export class Forest {
   constructor(world) { this.w = world; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group(); this.last = new THREE.Vector3(1e9, 0, 0); this.sets = []; this.chunks = []; this.n = 0; this.show = []; this.around = []; this.limit = 1e9; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sp = new THREE.Sphere(); }
@@ -105,7 +105,7 @@ export class Forest {
       void main(){ if(1./gl_FragCoord.w<mix(1.4,6.,h21(gl_FragCoord.xy))) discard;  vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
         a=lod<1.?sat((a-.42)/max(fwidth(c.a)*1.4,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy)*.6||a<.05) discard;
         vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=${M.bark ?? 'vU.y<.5'};
-        if(bark){ float sn=smoothstep(.42,.72,N.y)+smoothstep(.72,.95,dot(N,normalize(vec3(-.8,.2,-.5)))+.35*(c.r-.4))*.55*(1.-smoothstep(.0,.35,vHf)); alb=mix(alb,SNOWA,sat(sn)); }
+        if(bark){${M.polish ? ' vec2 q=vec2(atan(vN.x,vN.z)*3.,vP.y*2.2); float e=.04, b0=h21(floor(q*3.)), r0=sin(q.x*9.+2.5*sin(q.y*1.7)+b0*1.5); N=normalize(N+vec3(vN.z,0.,-vN.x)*cos(q.x*9.+2.5*sin(q.y*1.7))*.45*uFx/(1.+t*.12)); alb*=1.-.28*uFx*smoothstep(.2,.95,r0)/(1.+t*.08); /* furrows in the bark */' : ''} float sn=smoothstep(.42,.72,N.y)+smoothstep(.72,.95,dot(N,normalize(vec3(-.8,.2,-.5)))+.35*(c.r-.4))*.55*(1.-smoothstep(.0,.35,vHf)); alb=mix(alb,SNOWA,sat(sn)); }
         float vis=max(sunAt(vP+uSun*.35,.0015),.0); vis=mix(vis,1.,smoothstep(.55,1.,vHf)*.5);
         outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z,vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
     const sm = this.shadowMat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, colorWrite: false, vert: vert(true), frag: `in vec2 vU; uniform sampler2D uA; void main(){ if(texture(uA,vU).a<.4) discard; outC=vec4(1.); }` });

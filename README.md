@@ -112,6 +112,8 @@ mountain changes all winter.
 - `src/hill.js` what the fourteen mountains share: their woods, trail signs, park layouts and data files
 - `src/juice.js` extra polish that a mountain turns on with `polish: true` in its `mountain.js`: forgiving jump timing, a blink of a pause on hard blows,
   sparks, falling branch snow and points that float up. Only Hunter Mountain has it so far
+- `src/fx.js` the costly light that comes with `polish: true`: a sky panorama for reflections, a mirror in the plane of the snow, ambient occlusion and
+  shafts of light, motion blur and a colour grade for each hour. The menu row Effects turns it off, and so does a graphics card that falls behind
 - `mountain.js` picks the mountain, `assets/` riders and fonts, `vendor/` three.js
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
 - `tools/hill/` builds a mountain from its entry in `hills.py`: `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,

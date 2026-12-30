@@ -5,7 +5,7 @@ import { M, clamp, lerp, H, W } from './world.js';
 import { Builder, Plan, MAT, lin, SNOW } from './build.js';
 import { Sling, SEATS } from './sling.js';
 
-const FR = /* glsl */`in vec3 vP,vN; in vec4 vC,vW; in vec2 vU;
+const FR = /* glsl */`in vec3 vP,vN; in vec4 vC,vW; in vec2 vU;${M.polish ? ` uniform sampler2D uGrain;` : ''}
 float vn2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec3 rubble(vec2 p,out float joint,out vec2 tilt){ p+=vec2(vn2(p*2.3),vn2(p*2.3+9.))*.16; vec2 q=p/vec2(.44,.23), i=floor(q), f=q-i; float a=9.,b=9.; vec2 id=i,c=vec2(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), n=i+g; float z=h21(n+91.); vec2 o=g+vec2(h21(n),h21(n+37.))*.9+.05-f; float d=(max(abs(o.x),abs(o.y))+.45*length(o))-.22*z; if(d<a){ b=a; a=d; id=n; c=o; } else b=min(b,d); }
   joint=smoothstep(.0,.09,b-a); tilt=c*(.4+.6*h21(id+19.))+(vec2(vn2(p*31.),vn2(p*31.+7.))-.5)*.8; float h=h21(id+11.), s=h21(id+3.); return mix(mix(vec3(.17,.135,.10),vec3(.36,.30,.23),h),mix(vec3(.24,.15,.10),vec3(.23,.225,.21),s),step(.55,s))*(.72+.45*h21(id+7.))*(.8+.4*vn2(p*24.)); }
@@ -26,7 +26,11 @@ void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t,N=normaliz
     float h=vW.x, f=max(fw.x,fw.y), b=abs(fract(vU.x/.13)-.5)*.13; float up=mix(1.-smoothstep(.018-fw.x*.5,.018+fw.x*.5,b),.30,sat(fw.x*9.)), top=smoothstep(h-.10-fw.y,h-.10+fw.y,vU.y), lo=(1.-smoothstep(.13-fw.y,.13+fw.y,vU.y))*smoothstep(.07-fw.y,.07+fw.y,vU.y), p=1.-smoothstep(.055,.055+fw.x,abs(fract(vU.x/1.9+.5)-.5)*1.9); A=max(max(up*step(.1,vU.y),top),max(lo,p)); if(A<.04) discard; }
   else if(k==9.){ vec2 b=vU/vec2(.4,.2); b.x+=.5*floor(mod(b.y,2.)); vec2 g=abs(fract(b)-.5); float f=sat(max(fw.x*3.,fw.y*5.)); alb*=mix(mix(1.,.74,max(smoothstep(.46,.49,g.x),smoothstep(.42,.48,g.y)))*(.9+.2*h21(floor(b))),.95,f); }
   if(k!=5.&&k!=8.){ ao=mix(.42,1.,sat(vW.x/1.5+.0)); ao*=1.; }
-  if(N.y>.55&&k<.5){ sn=smoothstep(.55,.8,N.y)*.9; alb=mix(alb,SNOWA,sn); }
+  ${M.polish ? `float dull=1.; if(k!=5.&&k!=8.&&uFx>0.){ // boards, seams, bricks and metal get a relief and patches that are duller than others
+    float f=1.-sat(max(fw.x,fw.y)*9.); vec2 g=(texture(uGrain,k>.5?vU*vec2(.31,1.3):(abs(N.y)>.6?vP.xz:vec2(vP.x+vP.z,vP.y))*.9).xy-.5)*(1.-smoothstep(12.,45.,t)); float w=texture(uGrain,vU*.17+vP.xz*.03).z; N=normalize(N+uFx*(T*g.x+vec3(0.,1.,0.)*g.y)*(sn>.5?.25:.55));
+    if(k==6.||k==1.){ float b=fract(vU.y/(k==6.?.17:.28)); N=normalize(N+vec3(0.,1.,0.)*uFx*f*(smoothstep(.16,.0,b)*-.9+.10)); } else if(k==7.){ float b=fract(vU.x/.32)-.5; N=normalize(N+T*uFx*f*b*.7*step(.32,abs(b))); } else if(k==9.){ vec2 b=vU/vec2(.4,.2); b.x+=.5*floor(mod(b.y,2.)); vec2 h=fract(b)-.5; N=normalize(N+uFx*f*(T*sign(h.x)*smoothstep(.42,.5,abs(h.x))+vec3(0.,1.,0.)*sign(h.y)*smoothstep(.36,.5,abs(h.y)))*.7); }
+    dull=sat((k==3.?.30:.75)+(w-.5)*.7); gl=mix(gl*2.2,8.,dull); if(k==3.) add+=envMap(reflect(rd,N),dull)*vC.rgb*(.18+.60*pow(1.-max(dot(N,-rd),0.),4.))*(1.-dull*.5)*uFx; }
+  ` : ''}if(N.y>.55&&k<.5){ sn=smoothstep(.55,.8,N.y)*.9; alb=mix(alb,SNOWA,sn); }
   bool wall=k>.5&&k!=3.; float d=distance(vP.xz,uFocus.xz), q=smoothstep(27.,38.,d); float hill=hillSun(vP.xz), vis=q<1.?liveShadow(vP+N*.06,.0009)*hill:0.; if(q>0.) vis=mix(vis,wall?min(hill,baseSun(vP+N*.12,.0006)):min(bakedSun(vP.xz),baseSun(vP+N*.12,.0006)),q);
   vec3 c=sunShade(N,alb,rd,sn*.08,sn,spec,gl,.02)*vis+alb*snowAmb(N,.55)*mix(1.,.85,sn)*ao+alb*lamps(vP,N,4.)*ao+add; outC=vec4(air(c,cameraPosition,rd,t),A); }`;
 const VS = 'in vec3 aN; in vec4 aC,aW; out vec3 vP,vN; out vec4 vC,vW; out vec2 vU; void main(){ vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; vN=aN; vC=aC; vU=uv; vW=aW; gl_Position=projectionMatrix*viewMatrix*p; }';

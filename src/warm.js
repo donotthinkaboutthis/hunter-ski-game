@@ -6,7 +6,7 @@ const rest = ms => new Promise(r => setTimeout(r, ms));
 
 // tell(v): how far it has come, 0..1
 export async function warm(g, tell) {
-  const { r, film, tracks, shadow, scene, cast, cam } = g, gl = r.getContext(), post = new THREE.Scene(); for (const m of [film.down, film.blur, film.final]) post.add(new THREE.Mesh(film.mesh.geometry, m));
+  const { r, film, tracks, shadow, scene, cast, cam } = g, gl = r.getContext(), post = new THREE.Scene(); for (const m of [film.down, film.blur, film.final, ...(g.fx ? [g.fx.veil, g.fx.soft] : [])]) post.add(new THREE.Mesh(film.mesh.geometry, m));
   for (const [rt, s, c] of [[film.hdr, scene, cam], [shadow.rt, cast, shadow.cam], [tracks.rt, tracks.scene, tracks.cam], [null, post, film.cam]]) { r.setRenderTarget(rt); r.compile(s, c); await rest(0); }
   // the browser builds them side by side in the background, and says which are done
   const P = r.info.programs, end = performance.now() + 9e4; for (;;) { const left = P.filter(p => !p.isReady()).length; tell(1 - left / P.length); if (!left || performance.now() > end) break; await rest(40); }

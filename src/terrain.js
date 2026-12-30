@@ -63,7 +63,7 @@ vec3 rockLit(vec2 p,vec2 sl,vec3 rd,float t,float fp,float vis,float ao){
   return sunShade(N,alb,rd,.02,dust,.03,14.,.004)*vis+alb*skyAmb(N)*ao*mix(.85,1.,dust); }
 `;
 const FRAG = /* glsl */`
-in vec3 vP; uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
+in vec3 vP; ${M.polish ? `uniform sampler2D uMirror; uniform mat4 uMirrorM; ` : ''}uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
 ${PARK}
 float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
 vec4 gr(vec2 u){ vec4 c=texture(uGrain,u); return vec4((c.xy-.5)*.9,c.zw*2.-1.); }
@@ -124,7 +124,14 @@ ${M.rocky ? ROCKY : ''}void main(){
   vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);
   vec3 c=sunShade(N,alb,rd,.05+.05*loose,1.,.012+.16*glaze,22.+90.*glaze,.022+.03*loose+.05*glaze)*vis+alb*skyAmb(N)*vec3(.90,.95,1.)*ao+alb*lamps(vP,N,0.)*ao;
   if(t<70.) c+=SUNC*glitter(vP,N,normalize(uSun-rd),fp)*4.2*vis*(1.-smoothstep(38.,70.,t))*(.35+.9*cav);
-  col=c;
+  ${M.polish ? `{ // light that went into the snow comes out again: blue where it had a long way, in cut tracks, in shade close to the sun and through thin crests
+    float fw=max(dot(rd,uSun),0.), edge=vis*(1.-vis)*4., thin=sat(-dot(N,uSun)*2.+.35)*smoothstep(.0,.6,length(det)*rough+dep), gz=1.-max(dot(N,-rd),0.);
+    c+=SNOWA*SUNC*uFx*(vec3(.006,.022,.050)*edge+vec3(.010,.040,.085)*dep*(.35+.65*vis)+vec3(.05,.095,.15)*thin*fw*fw*vis+vec3(.020,.026,.032)*pow(gz,3.)*fw*fw*fw*vis);
+    // ice: how dull it is changes from place to place. Clear patches mirror the riders and trees near the plane under the skis, and the sky
+    float ice=smoothstep(.16,.50,glaze)*(1.-FRESH)*(1.-smoothstep(60.,160.,t)); if(ice>0.&&uFx>0.){ float dull=sat(.40-.32*ice+.20*d3.w*g3+.16*d5.z*g5+.25*rib); vec3 Nr=normalize(vec3(-(sl3.xy+pk.yz+det*.10*rough+.35*ts).x,1.,-(sl3.xy+pk.yz+det*.10*rough+.35*ts).y)), rr=reflect(rd,Nr); rr.y=abs(rr.y); vec3 m=envMap(rr,dull); float F=min(.5,.02+.98*pow(1.-max(dot(Nr,-rd),0.),5.));
+      vec4 q=uMirrorM*vec4(vP,1.); if(q.w>.1){ vec2 g=q.xy/q.w*.5+.5+(Nr.xz-normalize(vec3(-sN.x,1.,-sN.y)).xz)*.16; vec2 b=min(g,1.-g); vec4 z=textureLod(uMirror,g,dull*4.5); m=mix(m,z.rgb/max(z.a,.05),sat(z.a)*smoothstep(0.,.06,min(b.x,b.y))*(1.-smoothstep(9.,26.,length(dl)))); }
+      c=mix(c,m,uFx*ice*(1.-dull)*(.12+.62*F)); } }
+  ` : ''}col=c;
   ${M.rocky ? 'float rk=ins>0.?1.-texture(uMask,u).a:0.; if(rk>.02) col=mix(col,rockLit(p,sl3.xy,rd,t,fp,vis,ao),rockMask(p,rk,fp,length(sl3.xy),cav));' : ''}
   ${M.roads ? 'if(tar>.05){ float d=.6*d2.z+.5*d1.z+.35*d3.z*g3, on=smoothstep(.42,.62,tar+.10*d); vec3 T=normalize(vec3(-sl3.x,1.,-sl3.y)), a=mix(vec3(.052,.053,.057),vec3(.20,.195,.19),sat(.22+.5*d+.9*(1.-smoothstep(.55,.95,tar)))); col=mix(col,sunShade(T,a,rd,.02,0.,.03,20.,0.)*vis+a*skyAmb(T)+a*lamps(vP,T,0.),on); }' : ''} // tar, grey with salt and grit towards its edges
   float far=max(1.-ins,smoothstep(1500.,2700.,t)*sat(can*1.4)); ${M.lakes ? 'far=max(far,1.-smoothstep(.030,.080,hk.x)); ' : ''}if(far>0.) col=mix(col,hillLit(p,hs,hk,hsun,t,rd),far);

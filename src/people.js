@@ -18,7 +18,7 @@ const vec3 INK[6]=vec3[6](vec3(1.,.102,0.),vec3(0.,.392,1.),vec3(.159,.631,0.),v
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float vn(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z)*2.-1.; }
 vec3 bump(vec3 n,vec3 p,float f,float a){ float e=.35,c=vn(p*f); vec3 g=vec3(vn(p*f+vec3(e,0,0))-c,vn(p*f+vec3(0,e,0))-c,vn(p*f+vec3(0,0,e))-c)/e; g-=n*dot(n,g); return normalize(n-g*a); }
-vec3 envm(vec3 d){ float y=d.y; vec3 s=mix(vec3(.62,.76,.98),vec3(.10,.24,.60),1.-exp(-max(y,0.)*3.)); return mix(vec3(1.5,1.5,1.55)*BNC1/vec3(1.34,1.24,1.14),s*AMB1/vec3(.385,.495,.700),smoothstep(-.06,.04,y))+SUNC*pow(max(dot(d,uSun),0.),300.)*6.; }
+vec3 envm(vec3 d){ ${M.polish ? `if(uFx>.5) return envMap(d,.12)+SUNC*pow(max(dot(d,uSun),0.),300.)*4.; ` : ''}float y=d.y; vec3 s=mix(vec3(.62,.76,.98),vec3(.10,.24,.60),1.-exp(-max(y,0.)*3.)); return mix(vec3(1.5,1.5,1.55)*BNC1/vec3(1.34,1.24,1.14),s*AMB1/vec3(.385,.495,.700),smoothstep(-.06,.04,y))+SUNC*pow(max(dot(d,uSun),0.),300.)*6.; }
 float line(float x,float w){ return 1.-smoothstep(w*.5,w*1.5,abs(x)); }
 void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, N=normalize(vN), q=vQ, alb=vA; if(!gl_FrontFacing) N=-N; float spec=.03,gloss=10.,sheen=.10,wrap=.12,fr=0.,ao=vO; int k=int(vK.x+.5); float fine=1.-smoothstep(7.,20.,t), mid=1.-smoothstep(18.,50.,t);
   if(k==0){ int st=int(vK.y+.5); float sl=max(0.,abs(q.x)-.195), arm=sl/.616, cut=q.y+.05*abs(q.x)-(q.z<0.?.02:0.); // jacket: shell with taped seams, pockets and a zip
@@ -50,7 +50,7 @@ void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t, N=normali
   for(int i=0;i<2;i++){ vec4 s=i==0?vS0:vS1; if(s.w<.5) continue; vec3 o=q-s.xyz; if(dot(o,o)>.12) continue; float w=.034*vn(q*38.+s.w)+.020*vn(q*90.), d=.092+w-length(o*vec3(1.,.9,.75)), run=min(.010+.004*sin(s.w*7.)-abs(o.x-.022-.006*sin(q.y*40.)),min(-o.y,o.y+.17))-step(.16,abs(o.z))*1.; float a2=smoothstep(-.004,.006,max(d,run)); alb=mix(alb,INK[int(s.w+.5)-1],a2); sn*=1.-a2; spec=mix(spec,.12,a2); gloss=mix(gloss,60.,a2); }
   float vis=sunAt(vP+N*.018+uSun*.02,.0004); if(distance(vP.xz,uFocus.xz)<38.) vis*=smoothstep(0.,.06,bakedWide(vP.xz)); vis*=mix(1.,smoothstep(-.02,.10,dot(N,uSun)),.5);
   vec3 c=sunShade(N,alb,rd,wrap,sn,spec,gloss,sheen)*vis*mix(1.,ao,.35)+alb*snowAmb(N,.25+.6*vis)*ao+alb*lamps(vP,N,1.)*ao; if(fr>0.){ float f=fr+(1.-fr)*pow(1.-max(dot(N,-rd),0.),5.)*.6; c=mix(c,envm(reflect(rd,N))*(k==5?mix(vec3(.20,.17,.17),vec3(.26,.40,.58),smoothstep(1.59,1.67,q.y)):vec3(1.)),f*mix(.4,1.,ao)); }
-  ${M.polish ? `{ float e=pow(1.-max(dot(N,-rd),0.),3.); c+=(alb*.55+.05)*e*ao*(SUNC*vis*.42*smoothstep(-.2,.9,dot(rd,uSun))+SKY0*.40); } // light from behind draws the outline\n  ` : ''}outC=vec4(air(c,cameraPosition,rd,t),1.); }`;
+  ${M.polish ? `{ float e=pow(1.-max(dot(N,-rd),0.),3.); c+=(alb*.55+.05)*e*ao*(SUNC*vis*.42*smoothstep(-.2,.9,dot(rd,uSun))+SKY0*.40); if(k==10&&q.y+.25*abs(q.x)>1.574){ float d=dot(N,uSun); c+=alb*vec3(1.,.28,.14)*SUNC*uFx*.22*smoothstep(-.35,.05,d)*(1.-smoothstep(.05,.45,d)); } } /* light under the skin */ // light from behind draws the outline\n  ` : ''}outC=vec4(air(c,cameraPosition,rd,t),1.); }`;
 const col = s => new THREE.Color(s);
 
 export class People {

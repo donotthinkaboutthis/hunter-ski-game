@@ -10,7 +10,7 @@ import { Doll, WAYS, way } from './doll.js';
 const SPEED = 88, G = 9.81, DRAG = .22, BALLS = 40, SPLATS = 240, REACH = 210, SEEK = 115, DOLLS = 14;
 // painted metal and plastic, and the same thing for the shadow map: for the marker and for the rocket
 const BODY = 'in vec3 aN; in vec4 aC; out vec3 vP,vN,vC; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*aN; vC=aC.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }';
-export const steel = () => material({ vert: BODY, side: THREE.DoubleSide, frag: 'in vec3 vP,vN,vC; void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t,N=normalize(vN); if(dot(N,rd)>0.) N=-N; float vis=sunAt(vP+N*.02,.0006); outC=vec4(sunShade(N,vC,rd,.1,0.,.10,46.,0.)*vis+vC*snowAmb(N,.6)*1.1+vC*lamps(vP,N,1.)+mix(SKY0,SKY1,.5)*.05*pow(1.-max(dot(N,-rd),0.),4.),1.); }' }), solid = () => material({ vert: BODY, colorWrite: false, side: THREE.DoubleSide, frag: 'in vec3 vP,vN,vC; void main(){ outC=vec4(1.); }' });
+export const steel = () => material({ vert: BODY, side: THREE.DoubleSide, frag: 'in vec3 vP,vN,vC; void main(){ vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t,N=normalize(vN); if(dot(N,rd)>0.) N=-N; float vis=sunAt(vP+N*.02,.0006); outC=vec4(sunShade(N,vC,rd,.1,0.,.10,46.,0.)*vis+vC*snowAmb(N,.6)*1.1+vC*lamps(vP,N,1.)+mix(SKY0,SKY1,.5)*.05*pow(1.-max(dot(N,-rd),0.),4.)' + (M.polish ? '+envMap(reflect(rd,N),.25+.25*h21(floor(vP.xy*90.)))*uFx*(.07+.45*pow(1.-max(dot(N,-rd),0.),4.))' : '') + ',1.); }' }), solid = () => material({ vert: BODY, colorWrite: false, side: THREE.DoubleSide, frag: 'in vec3 vP,vN,vC; void main(){ outC=vec4(1.); }' });
 export const PAINT = ['#ff5a00', '#00a8ff', '#6fd000', '#ff1f8f', '#ffc400', '#8a3cff'].map(lin);
 
 export class Paint {

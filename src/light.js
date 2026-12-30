@@ -7,6 +7,7 @@ export const U = { // uniforms shared by reference between all materials
   uSun: { value: SUN }, uL: { value: Array.from({ length: 18 }, () => new THREE.Vector3()) }, uTime: { value: 0 }, uSunMap: { value: null }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector3() },
   uSlope: { value: null }, uMask: { value: null }, uLane: { value: null }, uGrain: { value: null }, uHeight: { value: null }, uFarHeight: { value: null }, uMidHeight: { value: null }, uMid: { value: null }, uTone: { value: null }, uFarHills: { value: null },
   uTrack: { value: null }, uTrackC: { value: new THREE.Vector4(0, 0, 41, 0) }, uSky: { value: null }, uPix: { value: .001 }, uBase: { value: null }, uBaseM: { value: new THREE.Matrix4() }, uLamp: { value: null }, uFire: { value: new THREE.Vector4() }, uGust: { value: 0 },
+  uFx: { value: 1 }, uEnv: { value: null }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, // see fx.js
   uPark: { value: null }, uParkB: { value: (M.parks ?? []).map(() => new THREE.Vector4()) }, uParkV: { value: (M.parks ?? []).map(() => 0) }, uParkS: { value: new THREE.Vector2(1, 1) },
 };
 // the light of the hour and the weather, filled in by hours.js. K holds switches and amounts
@@ -16,7 +17,9 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 ${LIGHT}uniform vec3 uSun, uFocus; uniform vec4 uFire; uniform float uTime, uPix; uniform sampler2D uSunMap, uMask, uTone, uLamp; uniform sampler2DShadow uShadow, uBase; uniform mat4 uShadowM, uBaseM;
 #define sat(x) clamp(x,0.,1.)
 const vec3 SNOWA=vec3(.905,.935,.965); const float TAU=6.2831853;
-float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+${M.polish ? `uniform float uFx; uniform sampler2D uEnv; // what a surface sees of the sky: r 0 polished, 1 dull
+vec3 envMap(vec3 d,float r){ return textureLod(uEnv,vec2(atan(d.x,d.z)/TAU+.5,.5+.5*d.y),r*6.).rgb; }
+` : ''}float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 skyAmb(vec3 n){ return mix(AMB0,AMB1,.5+.5*n.y); }
 vec3 snowAmb(vec3 n,float lit){ float u=.5+.5*n.y; vec3 lo=mix(BNC0,BNC1,lit); return mix(lo,TOP,smoothstep(0.,1.,u)*.75+.25*u); }
 vec3 air(vec3 c,vec3 o,vec3 d,float t){
@@ -34,7 +37,11 @@ float rim(vec2 p){ return min(min(p.x,${W}.-p.x),min(p.y,${H}.-p.y)); }
 float bakedSun(vec2 p){ float e=rim(p); return e>=40.?texture(uSunMap,p/vec2(${W}.,${H}.)).r:mix(.75*hillSun(p),textureLod(uSunMap,p/vec2(${W}.,${H}.),0.).r,smoothstep(0.,40.,e)); }
 float bakedWide(vec2 p){ float e=rim(p), a=textureLod(uSunMap,p/vec2(${W}.,${H}.),5.).r; return e>=60.?a:mix(.5*hillSun(p),a,smoothstep(0.,60.,e)); }
 float liveShadow(vec3 P,float bias){
-  vec4 s=uShadowM*vec4(P,1.); vec3 c=s.xyz*.5+.5; c.z-=bias; float r=0.; const float e=1./2048.;
+${M.polish ? `  if(uFx>.01){ // the further off what casts it, the softer the edge of a shadow. Four looks tell how far that is, eight more draw the edge
+    vec4 s=uShadowM*vec4(P,1.); vec3 c=s.xyz*.5+.5; c.z-=bias; const float e=1./2048.; float a=TAU*h21(gl_FragCoord.xy), far=0., r=0.; vec2 d=vec2(cos(a),sin(a));
+    for(int i=0;i<4;i++){ far+=2.-textureLod(uShadow,vec3(c.xy+d*e*5.,c.z-.0085),0.)-textureLod(uShadow,vec3(c.xy+d*e*3.,c.z-.032),0.); d=vec2(-d.y,d.x); }
+    float w=1.1+uFx*(.30*far+1.6*DECK); c.z-=bias*.35*(w-1.1); for(int i=0;i<8;i++){ d=vec2(d.x*-.73737-d.y*.67549,d.x*.67549-d.y*.73737); r+=textureLod(uShadow,vec3(c.xy+d*e*w*sqrt((float(i)+.5)*.125),c.z),0.); } return r*.125; }
+` : ''}  vec4 s=uShadowM*vec4(P,1.); vec3 c=s.xyz*.5+.5; c.z-=bias; float r=0.; const float e=1./2048.;
   float a=TAU*h21(gl_FragCoord.xy); mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a))*e*1.1;
   r+=texture(uShadow,vec3(c.xy+R*vec2(-.9,.35),c.z)); r+=texture(uShadow,vec3(c.xy+R*vec2(.8,.7),c.z)); r+=texture(uShadow,vec3(c.xy+R*vec2(.1,-1.),c.z)); r+=texture(uShadow,vec3(c.xy,c.z)); return r*.25; }
 // one fixed map holds the shadows of the lodges at the foot of the hill
