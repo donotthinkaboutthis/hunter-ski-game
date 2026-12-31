@@ -12,8 +12,8 @@ smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - 
 
 
 def corner(key, nm):
-    """west and north edge of a square, on whole cells, the resort in its middle"""
-    n, r = SIZE[nm]; x, z, w, h = HILL[key]['box']; return round((x + w / 2 - n * r / 2) / r) * r, round((z - h / 2 + n * r / 2) / r) * r
+    """west and north edge of a square, on whole cells, the resort in its middle. aside: metres east and north that the inner one is moved, towards a mountain worth it"""
+    n, r = SIZE[nm]; x, z, w, h = HILL[key]['box']; a, b = HILL[key].get('aside', (0, 0)) if nm == MID else (0, 0); x += a; z += b; return round((x + w / 2 - n * r / 2) / r) * r, round((z - h / 2 + n * r / 2) / r) * r
 
 
 def frame(key, nm):
@@ -46,7 +46,7 @@ def heights(key):
     glo = lambda nm: [GLO.format(f"{'N' if la >= 0 else 'S'}{abs(la):02d}", f"{'E' if lo >= 0 else 'W'}{abs(lo):03d}") for la, lo in degrees(key, nm)]; ned = lambda nm: [NED.format(f'n{la + 1:02d}w{-lo:03d}') for la, lo in degrees(key, nm)]; e = HILL[key]['epsg']
     if e < 30000: fh, hm = warp(key, FAR, ned(FAR), Q.average), warp(key, MID, ned(MID), Q.cubic)
     elif e in (32610, 32611): fh, hm = warp(key, FAR, glo(FAR), Q.average), warp(key, MID, [MRD], Q.cubic_spline)
-    elif e == 32632:
+    elif e in (32632, 32654):
         import pm; T, n, crs = frame(key, MID); fh, hm = warp(key, FAR, glo(FAR), Q.average), pm.mosaic(T, n, n, crs, 13); g = warp(key, MID, glo(MID), Q.cubic_spline); hm = np.where(np.isfinite(hm), hm, g)
     else: fh, hm = warp(key, FAR, glo(FAR), Q.average), warp(key, MID, glo(MID), Q.cubic_spline)
     # inside the box the fine survey rules, and what the two differ by fades out over a kilometre
@@ -112,7 +112,7 @@ def cover(key):
         n = nd.gaussian_filter(np.random.default_rng(1).normal(size=h.shape).astype(np.float32), 90 / r); up = smooth(line + 10, line + 170, h + 45 * n / n.std()); low = 1 - smooth(line - 210, line + 10, h); a = con * up; b = rock * low * (1 - smooth(.75, 1.1, sl)); con, rock = con - a + b * .6, rock + a * .8 - b  # lower down grey is not rock but thin woods over snow
         if nm == MID: con = np.where(ok & (tall < .02), con * .25, con)  # the laser saw no tree there
         con, rock = np.where(wet, 0, con), np.where(wet, 0, rock); lum = s[:3].mean(0); ref = sno[:3].mean(0) * np.clip(1 - con - rock, 0, 1) + ((WOOD * fw)[:3].mean() * con + ROCK[:3].mean() * rock) * k; tone = np.clip(.5 + .42 * np.log(np.maximum(lum, .01) / ref), 0, 1)
-        if HILL[key]['woods'] == 'east':  # open snow in the place of rock
+        if HILL[key]['woods'] in ('east', 'birch'):  # open snow in the place of rock
             con = None
             if HILL[key].get('green'): g = json.load(open(f'{WORK}/{key}/green.json')); con = hardwoods(np.nan_to_num(np.load(f'{WORK}/{key}/green_{nm}.npy') / 10000., nan=.3), sun(h, r, g['az'], g['el'])[0], shadow(h, r, g['az'], g['el']), g['el'])[0]
             con, rock, tone = hardwoods(s, ci, sh, el, con)

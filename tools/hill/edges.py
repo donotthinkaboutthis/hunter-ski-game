@@ -26,7 +26,7 @@ def run(key):
     core = nd.binary_dilation(G.paint([q[-1] for q in G.lifts()], 5)); tall = c1 > 2.2; blob = nd.binary_opening(tall & cable & ~core, CROSS if R > 1 else np.ones((3, 3))) | (tall & ~cable); blob = nd.binary_propagation(blob & cable, mask=tall & cable & ~core)
     lane = Q.get('lane', 7) if key != 'breckenridge' else 0; own = np.zeros((NH, NW), bool)
     if lane: own = G.paint([t['p'] for t in T if t['groom']], lane) | G.newer(T, c1)
-    low = 2.2 if Q.get('woods') == 'east' else 2.7; veg = (old | (blob & ~built & ~own)) & (c1 > low);  # what is lower lies under the snow of a high mountain, and is not drawn
+    low = 2.2 if Q.get('woods') in ('east', 'birch') else 2.7; veg = (old | (blob & ~built & ~own)) & (c1 > low);  # what is lower lies under the snow of a high mountain, and is not drawn
     lab, _ = nd.label(veg, np.ones((3, 3))); size = np.bincount(lab.ravel()); size[0] = 0; veg = size[lab] >= (4 if R == 1 else 1); del lab
     # 2 groomed
     slope = np.kron(np.ones((1, 1)), 0) if key == 'breckenridge' else None; sm = nd.gaussian_filter(D, 8 / R); gz, gx = np.gradient(sm, R); slope = np.hypot(gx, gz); del sm, gz, gx

@@ -152,7 +152,7 @@ def roads():
 def rock():
     """bare rock: cliffs too steep to hold snow, what the satellite saw dark where nothing grows, and the humps the wind keeps clean on the high ridges"""
     s = load('snow'); st, bu, can, gr = load('steep'), load('bulge'), load('canopy'), load('groom'); L = LINE[1]; ntree = 1 - smooth(.05, .3, nd.uniform_filter(can, 9)); bare = Q['woods'] == 'bare'; sat = ten('mid_rock') * (.5 + .5 * smooth(.16, .46, nd.gaussian_filter(st, 2)) if bare else 1) * np.maximum(smooth(L - 160, L - 30, s), .75 * ntree * smooth(.35, .6, st)); r = np.random.default_rng(3); n = sum(nd.gaussian_filter(r.normal(size=s.shape).astype(np.float32), q * 3 / C) * q * 3.54 * k for q, k in ((1, .5), (3, .35), (9, .25)))
-    if Q['woods'] == 'east': save('rock', np.zeros_like(s, np.float32)); return  # a mountain of soil under trees
+    if Q['woods'] in ('east', 'birch'): save('rock', np.zeros_like(s, np.float32)); return  # a mountain of soil under trees
     high = smooth(L - 30, L + 210, s); wind = high * smooth(.6, 3.2, s - nd.gaussian_filter(s, 120 / C)) # crests stand above what lies round them
     a, b = Q.get('cliff', (.86, 1.22)); v = smooth(a, b, st + .10 * n) + smooth(.30, .80, sat * 1.25 + bu * .8 * high + (.36 * n - .10 if bare else .16 * n)) * .95 + wind * smooth(.18, .75, bu * 1.5 + .22 * n + .15) * Q.get('wind', .9)
     v = np.clip(v, 0, 1) * (1 - np.clip(can * 1.1, 0, .85)) * (1 - smooth(.05, .3, gr)); T = [t for t in trails(dem()) if not t['groom']]; cut = {c[0] for c in Q.get('chutes', ())}; own = cells((paint([t['p'] for t in T], 13) | paint([t['p'] for t in T if t['n'] in cut], 24)).astype(np.float32)); v *= 1 - .9 * smooth(.15, .85, nd.gaussian_filter(own, 1)) # nor along the line of an ungroomed run
@@ -179,7 +179,7 @@ def kinds(x, z, h, y, can, left, north, home, f, r):
         return np.where(u < .5 * smooth(.02, .14, home) * bare, 2, np.where(u2 < smooth(hi, lo, y + 40 * f(9)) * .5, 1, 0))
     if way == 'alps':  # 0 Norway spruce, 1 Swiss stone pine near the edge of the woods, 2 larch without needles
         return np.where(u < np.clip(bare * .9 + Q.get('larch', .25) * smooth(lo, hi, y + 50 * f(9)) + .25 * smooth(1.2, 2., f(14)), 0, .92), 2, np.where(u2 < smooth(lo, hi, y + 40 * f(9)) * .75, 1, 0))
-    if way == 'east':  # 0 spruce and fir, 1 hemlock, 2 bare hardwoods
+    if way in ('east', 'birch'):  # 0 spruce and fir, 1 hemlock, 2 bare hardwoods. In Hokkaido Sakhalin fir and spruce, and Erman's birch
         return np.where(u < np.clip(bare, 0, .97), 2, np.where(u2 < smooth(hi, lo, y + 40 * f(9)) * .8, 1, 0))
     if way == 'bare': return np.zeros(n)  # shrubs at most
     raise ValueError(way)

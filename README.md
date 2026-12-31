@@ -20,6 +20,7 @@ A downhill game in the browser on sixteen real ski areas, built from survey data
 | Verbier, Switzerland | `verbier` | half a metre, laser | 9 | 4,080 ft |
 | Zermatt, Switzerland, and Cervinia | `zermatt` | half a metre, laser, 2 m on the Italian side | 9 | 3,240 ft |
 | Sellaronda, Italy | `sellaronda` | 2.5 m in South Tyrol, 5 m in Trentino, 10 m round Arabba | 9 | 2,970 ft |
+| Niseko, Japan | `niseko` | 1 m laser | 9 | 3,180 ft |
 | Portillo, Chile | `portillo` | 30 m, from satellites | 9 | 4,480 ft |
 
 ## Play it locally
@@ -92,13 +93,18 @@ Breckenridge:
   [trail map 2025-26](https://www.breckenridge.com/-/aemasset/sitecore/breckenridge/maps/winter-2025-2026/20250926_BR_winter-trail_map_001.pdf)): the large one on
   Freeway, a medium one on the lower half of American, a small one on El Dorado, and a banked slalom with twelve gates on Park Lane. Which stretch of American it is, is a guess
 
-The other fourteen are built by the tools in `tools/hill/`:
+The other fifteen are built by the tools in `tools/hill/`:
 
 - Terrain: the best open survey there is, see the table. Heights 3 to 5 m apart, and the mountains round them out to 40 km
 - Trails, lifts, roads and buildings: OpenStreetMap data through Overture Maps. The names are the ones on that map, at Zermatt after the resort's own trail map
 - Trees: seen by the laser in the United States, read from satellite pictures by a network ([Meta and WRI](https://registry.opendata.aws/dataforgood-fb-forestsv2/)) elsewhere
 - Woods, rock, snow and lakes: a clear winter day in a Sentinel-2 image
 - Terrain parks stand on the trails where the resorts have them, their jumps and rails are laid out by `tools/hill/parks.py`
+
+- Trails, lifts and houses are fetched with `tools/hill/osm.py`
+
+At Niseko the map tells fir from birch by an image of March, the heights of the hotels are estimates except for the Hilton with its 16 floors, and the lifts are those of the map: the new
+Shin Mori-no Gondola and the Ace hooded quad of the winter 2026-27 are not in it yet.
 
 What is a guess there: at Portillo and Lake Louise, and high up at Whistler, the survey has a height every 30 m, so ribs, gullies and small cliffs are missing or
 estimated. At Portillo they are read off the satellite image (`tools/hill/relief.py`), and the walls of the Super C couloir are shaped along its line on the map.
@@ -109,7 +115,7 @@ mountain changes all winter.
 
 ## Carrying Hunter's changes to the other mountains
 
-Hunter is where changes are tested. All sixteen mountains have what is listed here since 30 December 2026. The next change goes the same way.
+Hunter is where changes are tested. All mountains have what is listed here since 30 December 2026. The next change goes the same way.
 
 1. Set `polish: true` in the mountain's `mountain.js`. That turns on `src/juice.js`, `src/fx.js` and everything marked `M.polish` (in `src/spray.js`: `HILL.polish`):
    the snow (wind drifts, ripples, grain, coloured crystals, cooler sun), carved tracks, the four kinds of powder, three depths of snowfall, haze, soft
@@ -127,14 +133,14 @@ Hunter is where changes are tested. All sixteen mountains have what is listed he
 
 - `src/` game code (three.js, no bundler). `main.js` ties it together
 - `mountains/<name>/` everything that belongs to one mountain: its settings, survey data, trees and lodges
-- `src/hill.js` what the fourteen mountains share: their woods, trail signs, park layouts and data files
+- `src/hill.js` what the fifteen mountains share: their woods, trail signs, park layouts and data files
 - `src/juice.js` extra polish that a mountain turns on with `polish: true` in its `mountain.js`: forgiving jump timing, a blink of a pause on hard blows,
   sparks, falling branch snow and points that float up. All mountains have it
 - `src/fx.js` the costly light that comes with `polish: true`: a sky panorama for reflections, a mirror in the plane of the snow, ambient occlusion and
   shafts of light, motion blur and a colour grade for each hour. The menu row Effects turns it off, and so does a graphics card that falls behind
 - `mountain.js` picks the mountain, `assets/` riders and fonts, `vendor/` three.js
 - `tools/` builds the data and the site copy. `tools/shot.mjs` drives the game headlessly for screenshots
-- `tools/hill/` builds a mountain from its entry in `hills.py`: `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,
+- `tools/hill/` builds a mountain from its entry in `hills.py`: `osm.py`, `dem.py`, `sat.py` and `canopy.py` fetch the surveys, `wide.py` makes the land around it,
   `ground.py` the ski area, `edges.py` the true edges of runs and woods, and `relief.py` the fine relief where no laser has been
 - `THIRD_PARTY.md` licenses and credits
 

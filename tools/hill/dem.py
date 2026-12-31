@@ -1,6 +1,7 @@
 """The bare ground of one mountain's box from the best open survey there is, as <work>/<key>/dem.npy: row 0 is the north edge.
 United States: USGS 3DEP one metre lidar. Canada: the HRDEM lidar mosaic where it reaches, MRDEM-30 above it. Alps: swissALTI3D and the lidar of Trentino, South Tyrol and Veneto through the
-terrain tiles of Mapterhorn. Elsewhere: Copernicus GLO-30.   usage: python3 tools/hill/dem.py <key>"""
+terrain tiles of Mapterhorn. Japan: the laser
+survey of the GSI, from the same tiles. Elsewhere: Copernicus GLO-30.   usage: python3 tools/hill/dem.py <key>"""
 import json, os, re, sys, time, urllib.parse, urllib.request
 CA = os.path.expanduser('~/.ccr/ca-bundle.crt')
 if os.path.exists(CA): os.environ.update(CURL_CA_BUNDLE=CA, SSL_CERT_FILE=CA, GDAL_CURL_CA_BUNDLE=CA)
@@ -60,6 +61,7 @@ def main(key):
     os.makedirs(f'{WORK}/{key}', exist_ok=True); t0 = time.time(); e = HILL[key]['epsg']
     if e in (32610, 32611): o = canada(key, {'whistler': '2_4', 'lakelouise': '3_4'}[key])
     elif e == 32632: o = tiles(key, 15)
+    elif e == 32654: o = tiles(key, 16)
     elif e == 32719: o = lay(GLO.format('S33', 'W071'), key, how=Resampling.cubic_spline)
     else: o = usgs(key)
     print(key, o.shape, 'missing', int(np.isnan(o).sum()), 'heights', np.nanmin(o).round(1), np.nanmax(o).round(1), round(time.time() - t0), 's'); np.save(f'{WORK}/{key}/dem.npy', o)

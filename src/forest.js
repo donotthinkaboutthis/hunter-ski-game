@@ -44,10 +44,10 @@ export class Forest {
         float a=c.a*(1.+lod*mix(.22,${o.twig ?? '.13'},vM.x)); if(a<.12) discard; float w=max(fwidth(c.a),.0001);
         a=lod<1.?sat((a-.45)/max(w*1.5,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy+vM.w)*.6) discard;
         vec3 q=texture(uNm,vU).xyz*2.-1.; vec3 N=normalize(vR*q.x+vec3(0.,1.,0.)*q.z-vF*q.y+vec3(0.,.05,0.));
-        vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vT*mix(vec3(1.),vec3(1.05,.98,.92),vM.w);
+        vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vT*mix(vec3(1.),vec3(1.05,.98,.92),vM.w);${M.pale ? ' alb=mix(alb,mix(vec3(dot(alb,vec3(.36,.42,.22))),alb,.30)*vec3(1.42,1.43,1.45)+vec3(.022,.022,.023),vM.x*(1.-smoothstep(.30,.65,alb.g))); // birch' : ''}
         float bw=bakedWide(vP.xz), vis=smoothstep(.0,.10,bw+vHf*.12*smoothstep(.0,.04,bw)); // tops catch the sun, but not behind a mountain
         vis*=mix(vS,max(vS,.70),smoothstep(.70,1.,vHf)); // and where it only grazes the slope, each tree shades the next
-        outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z,vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
+        outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z${M.pale ? '*mix(1.,.30,vM.x)' : ''},vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
   }
   // cards drawn with one material. reach: distance up to which every tree is shown; most: how far the rest may grow to fill in; from, to: where the kind is used
   set(mat, o) { const s = { mat, patches: [], n: 0, from: 0, to: 1e9, pad: 5, ...o }; this.sets.push(s); return s; }
@@ -105,10 +105,10 @@ export class Forest {
     const mat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, alphaToCoverage: true, vert: vert(false), frag: TREELIT + /* glsl */`in vec2 vU; in vec3 vN,vP; in float vHf,vO; flat in vec4 vM; uniform sampler2D uA;
       void main(){ if(1./gl_FragCoord.w<mix(1.4,6.,h21(gl_FragCoord.xy))) discard;  vec4 c=texture(uA,vU); vec2 dx=dFdx(vU)*2048.,dy=dFdy(vU)*2048.; float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=c.a*(1.+lod*.22);
         a=lod<1.?sat((a-.42)/max(fwidth(c.a)*1.4,.02)+.5):sat(a*1.25-.12); a*=vM.y; if(a<h21(gl_FragCoord.xy)*.6||a<.05) discard;
-        vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=${M.bark ?? 'vU.y<.5'};
+        vec3 N=normalize(vN), V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec3 alb=c.rgb*vO; bool bark=${M.bark ?? 'vU.y<.5'};${M.pale ? ` if(vM.x>.5){ alb=mix(alb,mix(vec3(dot(alb,vec3(.36,.42,.22))),alb,.30)*vec3(1.42,1.43,1.45)+vec3(.022,.022,.023),1.-smoothstep(.30,.65,alb.g)); if(bark){ float y=vP.y*7., a1=atan(vN.x,vN.z)*2.2, f=smoothstep(.72,.86,h21(floor(vec2(a1+h21(vec2(floor(y),3.))*4.,y))))*smoothstep(.0,.25,fract(y))*(1.-smoothstep(.45,.7,fract(y))); alb=mix(mix(alb,vec3(.47,.445,.41),.62),vec3(.075,.062,.052),f*.8/(1.+t*.05)); } }` : ''}
         if(bark){${M.polish ? ' vec2 q=vec2(atan(vN.x,vN.z)*3.,vP.y*2.2); float e=.04, b0=h21(floor(q*3.)), r0=sin(q.x*9.+2.5*sin(q.y*1.7)+b0*1.5); N=normalize(N+vec3(vN.z,0.,-vN.x)*cos(q.x*9.+2.5*sin(q.y*1.7))*.45*uFx/(1.+t*.12)); alb*=1.-.28*uFx*smoothstep(.2,.95,r0)/(1.+t*.08); /* furrows in the bark */' : ''} float sn=smoothstep(.42,.72,N.y)+smoothstep(.72,.95,dot(N,normalize(vec3(-.8,.2,-.5)))+.35*(c.r-.4))*.55*(1.-smoothstep(.0,.35,vHf)); alb=mix(alb,SNOWA,sat(sn)); }
         float vis=max(sunAt(vP+uSun*.35,.0015),.0); vis=mix(vis,1.,smoothstep(.55,1.,vHf)*.5);
-        outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z,vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
+        outC=vec4(air(treeLit(alb,N,vP,rd,vHf,vM.z${M.pale ? '*mix(1.,.30,vM.x)' : ''},vM.x,vis),cameraPosition,rd,t),sat(a)); }` });
     const sm = this.shadowMat = material({ uniforms: { uA: { value: atlas } }, side: THREE.DoubleSide, colorWrite: false, vert: vert(true), frag: `in vec2 vU; uniform sampler2D uA; void main(){ if(texture(uA,vU).a<.4) discard; outC=vec4(1.); }` });
     this.kinds = meta.map((m, k) => {
       let o = m.off; const pad = n => (n + 3) & ~3, take = (C, n) => { const a = new C(bin, o, n); o += pad(n * C.BYTES_PER_ELEMENT); return a; }, g = new THREE.InstancedBufferGeometry();

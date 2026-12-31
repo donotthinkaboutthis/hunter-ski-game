@@ -87,13 +87,13 @@ vec3 water(vec2 p,vec3 rd,float t){ float fp=max(length(dFdx(p)),length(dFdy(p))
 ` : ''}vec3 hillLit(vec2 p,vec2 sl,vec4 k,float sun,float t,vec3 rd){
   float fp=max(length(dFdx(p)),length(dFdy(p))); vec2 sd=normalize(uSun.xz), q=vec2(dot(p,vec2(-sd.y,sd.x)),dot(p,sd));
   float n1=vn(p/7.3)-.5, n2=vn(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)/19.)-.5, n3=vn(vec2(.6*p.x-.8*p.y,.8*p.x+.6*p.y)/67.)-.5, k0=1.-smoothstep(.6,3.,fp), k1=1.-smoothstep(2.5,10.,fp), k2=1.-smoothstep(7.,28.,fp);
-  ${M.rocky ? HILL : 'float c=k.x+.16*n1*k1+.14*n2*k2, con=smoothstep(.56,.84,c), opn=1.-smoothstep(.16,.34,c), tone=k.y;'}
+  ${M.rocky ? HILL : `float c=k.x+.16*n1*k1+.14*n2*k2, con=smoothstep(.56,.84,c), opn=1.-smoothstep(.16,.34,c), tone=k.y;${M.lakes ? ' float lake=1.-smoothstep(.030,.080,k.x);' : ''}`}
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y)); float nl=max(dot(N,uSun),0.); vec3 amb=skyAmb(N);
-  vec3 snow=SNOWA*clamp(${M.rocky ? '.93*exp((tone-.5)*1.5),.30,1.' : '.74*exp((tone-.5)*2.4),.16,.98'})*(SUNC*nl*sun${M.polish ? '*COOL' : ''}+amb);
+  vec3 snow=SNOWA*clamp(${M.rocky ? '.93*exp((tone-.5)*1.5),.30,1.' : M.lakes ? '.90*exp((tone-.5)*1.7),.25,1.' : '.74*exp((tone-.5)*2.4),.16,.98'})*(SUNC*nl*sun${M.polish ? '*COOL' : ''}+amb);
   // woods from afar are bark and needles, close by they are snow striped with the shadows of trunks
   vec3 wood=mix(vec3(${M.rocky ? '.062,.068,.064' : '.158,.143,.137'}),vec3(.036,.046,.041),con)*exp((tone-.5)*1.9+.9*n1*k1+.5*n2*k2+.35*n3); wood*=SUNC*mix(.34,nl,.55)*sun+amb*mix(2.1,.92,sun); // in shade the snow between the trunks does the lighting
   float dap=mix(.42,smoothstep(.40,.72,vn(vec2(q.x/1.5,q.y/16.))),k0)*mix(1.,.45,con); vec3 flr=SNOWA*mix(.86,.60,con)*(1.-.25*smoothstep(-.1,.4,n1))*(SUNC*nl*sun*dap${M.polish ? '*COOL' : ''}+amb*mix(.80,.55,con));
-  ${M.rocky ? 'vec3 st=ROCKA(n1*k1+.6*n2*k2+n3)*exp((tone-.5)*1.4)*(SUNC*nl*sun+amb); snow=mix(snow,st,rock); vec3 all=mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,1.-con); ' + (M.lakes ? 'if(lake>0.) all=mix(all,water(p,rd,t),lake); ' : '') + 'return all; }' : 'return mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); }'}
+  ${M.rocky ? 'vec3 st=ROCKA(n1*k1+.6*n2*k2+n3)*exp((tone-.5)*1.4)*(SUNC*nl*sun+amb); snow=mix(snow,st,rock); vec3 all=mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,1.-con); ' + (M.lakes ? 'if(lake>0.) all=mix(all,water(p,rd,t),lake); ' : '') + 'return all; }' : `vec3 all=mix(mix(flr,wood,smoothstep(300.,1200.,t)),snow,opn); ${M.lakes ? 'if(lake>0.) all=mix(all,water(p,rd,t),lake); ' : ''}return all; }`}
 float trk(vec2 p){ vec4 t=texture(uTrack,p/(2.*uTrackC.z)); return t.g*.05-t.r*.16; }
 ${M.rocky ? ROCKY : ''}void main(){
   vec3 V=vP-cameraPosition; float t=length(V); vec3 rd=V/t; vec2 p=vP.xz; float fp=t*uPix/max(.12,abs(rd.y)*.6+.4*.5);

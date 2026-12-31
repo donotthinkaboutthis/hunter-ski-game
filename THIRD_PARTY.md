@@ -38,7 +38,8 @@ MIT License, see vendor/three-LICENSE.
 - Verbier, Zermatt and the Sellaronda, through the terrain tiles of Mapterhorn (https://mapterhorn.com/attribution): swissALTI3D, Federal Office of Topography swisstopo (open government data);
   Dati estratti dal Modello Digitale del Terreno (DTM) della Regione Autonoma Valle d'Aosta (CC BY 4.0); Digitales Geländemodell 2,5 m, Amt für Landesplanung und Kartografie, Autonome Provinz Bozen
   (CC0); LiDAR PAT, Provincia Autonoma di Trento (CC BY 2.5); Tinitaly 1.1, Istituto Nazionale di Geofisica e Vulcanologia (CC BY 4.0).
-- Portillo, and the far mountains of Canada and the Alps: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the
+- Niseko, through the terrain tiles of Mapterhorn (https://mapterhorn.com/attribution): Geospatial Information Authority of Japan, digital elevation model tiles.
+- Portillo, and the far mountains of Canada, the Alps and Japan: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the
   European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - Heights of the trees in Canada and the Alps: Version 2 High Resolution Canopy Height Maps (CHMv2), Meta and World Resources Institute, 2026, CC BY 4.0. Source imagery © 2016 Vantor
   (https://registry.opendata.aws/dataforgood-fb-forestsv2/).
