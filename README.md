@@ -23,6 +23,8 @@ A downhill game in the browser on sixteen real ski areas, built from survey data
 | Niseko, Japan | `niseko` | 1 m laser | 9 | 3,180 ft |
 | Portillo, Chile | `portillo` | 30 m, from satellites | 9 | 4,480 ft |
 
+Moguls: no two are alike, from 0.2 to 1 m high, and every mogul trail keeps a smooth part: a lane down one side and a few stretches without any (`mogulShape` and `smoothWay` in `src/world.js`).
+
 ## Play it locally
 
 Any static file server works:

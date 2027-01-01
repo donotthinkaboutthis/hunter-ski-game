@@ -1,7 +1,7 @@
 // Snow: a clipmap of nested grids that follows the skier. The vertex shader reads the same B-spline the physics rides on.
 import * as THREE from '../vendor/three.module.js';
 import { material, U } from './light.js';
-import { M, FAR, MID, W, H, NX, NZ, CELL } from './world.js';
+import { M, FAR, MID, W, H, NX, NZ, CELL, MOGUL } from './world.js';
 import { PARK } from './park.js';
 
 export const HEIGHT = /* glsl */`
@@ -9,7 +9,7 @@ uniform sampler2D uHeight, uFarHeight, uMidHeight, uMask;
 float bs(sampler2D T,vec2 p,ivec2 n){ vec2 i=floor(p),f=p-i; ivec2 b=ivec2(i); vec4 a,c; vec2 g=1.-f;
   a.x=g.x*g.x*g.x/6.; a.y=(3.*f.x*f.x*f.x-6.*f.x*f.x+4.)/6.; a.w=f.x*f.x*f.x/6.; a.z=1.-a.x-a.y-a.w; c.x=g.y*g.y*g.y/6.; c.y=(3.*f.y*f.y*f.y-6.*f.y*f.y+4.)/6.; c.w=f.y*f.y*f.y/6.; c.z=1.-c.x-c.y-c.w;
   float s=0.; for(int j=0;j<4;j++) for(int k=0;k<4;k++) s+=a[k]*c[j]*texelFetch(T,clamp(b+ivec2(k-1,j-1),ivec2(0),n-1),0).r; return s; }
-float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
+${MOGUL}
 ${PARK}
 float farH(vec2 p){ vec2 u=clamp((p-vec2(${FAR.x0}.,${FAR.z0}.))/${FAR.size}.*${FAR.n}.-.5,vec2(0.),vec2(${FAR.n - 1}.-.001)); ivec2 i=ivec2(u); vec2 f=u-vec2(i);
   float h=mix(mix(texelFetch(uFarHeight,i,0).r,texelFetch(uFarHeight,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uFarHeight,i+ivec2(0,1),0).r,texelFetch(uFarHeight,i+ivec2(1,1),0).r,f.x),f.y);
@@ -67,7 +67,7 @@ in vec3 vP; ${M.polish ? `uniform sampler2D uMirror; uniform mat4 uMirrorM;
 #define COOL mix(vec3(.70,.765,.895),vec3(.82,.85,.90),WARM/3.2)
 ` : ''}uniform sampler2D uSlope, uMid, uFarHills, uLane, uGrain, uTrack; uniform vec4 uTrackC;
 ${PARK}
-float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11); float s=sin(wx*1.02+wz*.72)*sin(wz*1.02-wx*.72); return .34*s+.10*abs(s); }
+${MOGUL}
 vec4 gr(vec2 u){ vec4 c=texture(uGrain,u); return vec4((c.xy-.5)*.9,c.zw*2.-1.); }
 float ow(float l,float w){ return 1.-smoothstep(.25*l,.7*l,w); }
 // ice facets: world-anchored cells sized to the pixel, two octaves cross-faded
@@ -101,7 +101,8 @@ ${M.rocky ? ROCKY : ''}void main(){
   vec3 sN=texture(uSlope,u).xyz, sl3=mix(vec3(hs,0.),sN,ins); vec2 sl=sl3.xy; vec3 mk=ins>0.?texture(uMask,u).rgb:vec3(0.,.6,0.); mk*=ins; float groom=mk.r*(1.-mk.b), can=mk.g;${M.roads ? ' float tar=can; can=0.;' : ''}
   vec3 col; float near=1.-smoothstep(900.,2600.,t);
   float vis=ins>0.?mix(.8,sunAt(vP+vec3(0.,.03,0.),.0006),ins):.8;
-  if(mk.b>.01&&fp<1.){ float e=max(.12,fp); float h0=mogulShape(p); sl+=mk.b*vec2(mogulShape(p+vec2(e,0.))-h0,mogulShape(p+vec2(0.,e))-h0)/e; }
+  // dip: the hollows between moguls, scraped by many turns and with less light
+  float dip=0.; if(mk.b>.01&&fp<1.){ float e=max(.12,fp); float h0=mogulShape(p); dip=mk.b*(1.-smoothstep(-.30,.10,h0))*(1.-smoothstep(.5,1.,fp)); sl+=mk.b*vec2(mogulShape(p+vec2(e,0.))-h0,mogulShape(p+vec2(0.,e))-h0)/e; }
   vec4 pk=t<700.?park(p):vec4(0.); sl+=pk.yz;
   vec2 w=vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y);
   vec4 d1=gr(w/12.),d2=gr(vec2(.45*w.x+.893*w.y,-.893*w.x+.45*w.y)/43.+.37),d3=gr(w.yx/2.3+.11),d4=gr(w/171.+.7),d5=gr(w/.47+.3);
@@ -124,8 +125,9 @@ ${M.rocky ? ROCKY : ''}void main(){
   float steep=length(sl3.xy), scrape=groom*smoothstep(.10,.75,d2.w*.7+d4.w*.8+steep*1.1-.35)*(1.-.5*rib)*old;
   float loose=1.-groom*.75*(1.-.8*FRESH), glaze=sat(.55*scrape+.35*ds*(1.-loose));
   vec3 alb=SNOWA*mix(vec3(1.),vec3(.90,.935,.98),smoothstep(-.2,.6,d1.w)*.7)*mix(vec3(.90,.94,.985),vec3(1.015),cav);
+  alb*=mix(vec3(1.),vec3(.74,.83,.94),dip);
   alb*=mix(vec3(1.),vec3(.80,.88,.95),glaze); alb*=1.-vec3(.12,.07,.02)*ds*(.5+.5*dep); alb=mix(alb,vec3(.10,.27,.72),pk.w*(.62+.25*d3.w)*(1.-.75*FRESH)); // blue dye on the lips
-  ${M.polish ? `alb*=mix(vec3(1.),vec3(.88,.905,.985),sat(.5-.5*drift*k1)*(.55+.45*open))*(1.+.035*d6.z*g6); alb=mix(alb,SNOWA*vec3(.72,.83,1.0),inner*.55); alb=mix(alb,vec3(1.12,1.13,1.14),lip*.9); ` : ''}float lit=mix(.55,1.,cav), ao=clamp(1.-sl3.z*.0-can*.42,0.,1.)*clamp(1.+sl3.z*-.55,.62,1.12)*(1.-.40*dep)*mix(.84,1.04,cav);
+  ${M.polish ? `alb*=mix(vec3(1.),vec3(.88,.905,.985),sat(.5-.5*drift*k1)*(.55+.45*open))*(1.+.035*d6.z*g6); alb=mix(alb,SNOWA*vec3(.72,.83,1.0),inner*.55); alb=mix(alb,vec3(1.12,1.13,1.14),lip*.9); ` : ''}float lit=mix(.55,1.,cav), ao=(1.-.28*dip)*clamp(1.-sl3.z*.0-can*.42,0.,1.)*clamp(1.+sl3.z*-.55,.62,1.12)*(1.-.40*dep)*mix(.84,1.04,cav);
   // under the trees: litter, twigs and shade
   float lit2=can*(1.-groom); float bits=smoothstep(.50,.86,d3.w*.6+d1.w*.6+.35*d5.w*g5)*lit2; alb=mix(alb,vec3(.13,.095,.065),bits*.55*near);
   vec3 dl=vP-uFocus; ao*=1.-.42*exp(-dot(dl,dl)*2.6);

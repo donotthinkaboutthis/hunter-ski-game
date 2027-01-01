@@ -46,6 +46,7 @@ export class World {
     const track = p => p.then(v => { step(); return v; });
     const [hp, mp, fp, rp, cp, tp, info] = await Promise.all([track(png(M.data + 'height.png')), track(M.packed ? layers(['groom', 'canopy', 'bumps', 'rock']) : png(M.data + 'mask.png')), ...['far_height.png', 'mid_height.png'].map(f => track(png(M.data + f))), track(pixels(M.data + 'cover.webp')), track(png(M.data + 'trees.png')), track(fetch(M.data + 'mountain.json').then(r => r.json()))]);
     this.h = unpack(hp, M.low, M.step); this.mask = mp.d; this.far = unpack(fp, 0, FAR.step); this.info = info; M.base ??= info.base; M.friends ??= info.friends; this.mine = M.runs.flatMap(q => q.path.flatMap(n => typeof n === 'string' ? info.trails.filter(t => t.n === n.split('#')[0]).flatMap(t => t.p.filter((_, i) => i % 5 === 0)) : n)); /* points along the runs */ if (M.packed) for (let j = 0, k = 0; j < rp.h; j++) for (let i = 0, a = 0; i < rp.w; i++, k++) rp.d[k] = a = a + rp.d[k] & 255; { const n = (M.parks ?? []).flatMap(p => p.lines); for (const t of info.trails) t.park = n.some(l => l.n === t.n && (!l.d || l.d === t.d)); }
+    this.lanes();
     this.mid = rp.ch === 1 ? rp.d : rp.d.filter((_, i) => i % 4 === 0);
     // one sheet: tree cover at 10 m, then the tone of the woods at 20 m beside the cover of the outer square
     const R = MID.n, half = R / 2, cv = this.cover = new Uint8Array(R * R), tn = this.tone = new Uint8Array(half * half), fc = this.farCover = new Uint8Array(half * half); for (let i = 0; i < R * R; i++) cv[i] = cp.d[i * 4]; for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const k = ((R + j) * R + i) * 4; tn[j * half + i] = cp.d[k]; fc[j * half + i] = cp.d[k + half * 4]; }
@@ -62,7 +63,7 @@ export class World {
     // no tree in a lift station, nor where its operator may have the hut
     for (const l of info.lifts) if (l.k !== 'magic_carpet') for (const [a, b] of [[l.p[0], l.p[1]], [l.p.at(-1), l.p.at(-2)]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / L, v = (b[1] - a[1]) / L; this.trees(a[0] - 12, a[1] - 12, a[0] + 12, a[1] + 12, t => { const x = T.x[t] - a[0], z = T.z[t] - a[1], s = x * u + z * v, q = Math.abs(x * v - z * u); if (q < 9.4 && Math.abs(s) < 3 || q < 4.6 && s > -5 && s < 11) T.h[t] = .01; }); }
     this.posts = []; this.postAt = new Map(); // lift towers, guns and signs: x, z, radius
-    this.lanes(); this.fresh = 0; this.park = new Park(this);
+    this.fresh = 0; this.park = new Park(this);
     // the strips of trees between the runs are true to the survey now, so where a rail or a jump is only a guess, it wins
     if (M.polish) { const free = (x, z, dx, dz, a, b, r) => this.trees(Math.min(x + dx * a, x + dx * b) - r, Math.min(z + dz * a, z + dz * b) - r, Math.max(x + dx * a, x + dx * b) + r, Math.max(z + dz * a, z + dz * b) + r, t => { const u = T.x[t] - x, v = T.z[t] - z, s = u * dx + v * dz; if (s > a && s < b && Math.abs(u * dz - v * dx) < r) T.h[t] = .01; });
       for (const f of this.park.rails) free(f.p[0][0], f.p[0][2], f.dx, f.dz, -14, f.L + 12, 3.4); for (const f of this.park.jumps) free(f.x, f.z, f.dx, f.dz, -12, f.len + 4, f.w + 2.5); }
@@ -89,19 +90,38 @@ export class World {
   dense(x, z) { return x > 0 && z > 0 && x < W && z < H ? this.sample(1, x, z) : smooth(.2, .4, this.coverAt(x, z)) * .85; }
   addPost(x, z, r, name) { const p = [x, z, r, name], k = (x >> 4) + (z >> 4) * 4096; this.posts.push(p); const a = this.postAt.get(k); if (a) a.push(p); else this.postAt.set(k, [p]); }
   near(x, z, r, f) { for (let j = z - r >> 4; j <= z + r >> 4; j++) for (let i = x - r >> 4; i <= x + r >> 4; i++) for (const p of this.postAt.get(i + j * 4096) ?? []) f(p); }
+  // the part of a mogul trail without moguls: a lane down one side, and every few hundred metres a stretch without any, where the lane changes sides.
+  // It changes the mask itself, so the picture, the skis and the other skiers all get the same.
+  smoothWay(A) {
+    const m = this.mask, D = this.lane, Q = this.across, I = this.laneId, of = new Map(); for (let k = 0; k < NX * NZ; k++) if (m[k * 4 + 2] && D[k] < 60) { const a = of.get(I[k]); if (a) a.push(k); else of.set(I[k], [k]); }
+    // the side it takes (0: in turns), how far out, how wide, and if there are stretches without moguls
+    const ways = [[0, 8.5, 4.2, 1], [1, 7, 4.2, 1], [-1, 7, 4.2, 1], [1, 9, 2.8, 0], [-1, 9, 2.8, 0], [1, 2, 3.2, 1], [1, 15, 4, 0], [-1, 15, 4, 0], [1, 1, 2, 0]];
+    for (const [n, cells] of of) {
+      const P = 230 + n * 37 % 90, left = ([to, out, wide, gaps], k) => {
+        const s = A[k] + n * 61 % P, side = to || ((s / P | 0) + n & 1 ? 1 : -1), mid = side * (out + Math.min(2, out * .3) * Math.sin(A[k] * .045 + n)), half = wide + .24 * wide * Math.sin(A[k] * .031 + n * 2.);
+        return smooth(half - 1.6, half + 2.2, Math.abs(Q[k] - mid)) * (gaps ? smooth(17, 27, Math.min(s % P, P - s % P) + 3 * Math.sin(Q[k] * .3 + n)) : 1);
+      };
+      // the first way that leaves between a quarter and a half of the trail smooth, or the one that comes closest
+      let best = ways[0], miss = 9; for (const w of ways) { let a = 0, b = 0; for (const k of cells) { const v = m[k * 4 + 2]; if (v > 60) { a++; if (v * left(w, k) <= 60) b++; } } const e = a ? Math.max(0, Math.abs(b / a - .37) - .11) : 0; if (e < miss) { miss = e; best = w; } if (!e) break; }
+      for (const k of cells) m[k * 4 + 2] *= left(best, k) * (.86 + .14 * Math.sin(A[k] * .07 + Q[k] * .05));
+    }
+  }
   // distance to the nearest trail line, which also tells the groomer which way to drive
   lanes() {
-    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint16Array(NX * NZ).fill(65535), C = this.comb = new Uint8Array(NX * NZ), Q = this.across = new Float32Array(NX * NZ).fill(90), R = Math.ceil((M.reach ?? 68) / CELL), c2 = CELL / 2;
+    const D = this.lane = new Float32Array(NX * NZ).fill(90), I = this.laneId = new Uint16Array(NX * NZ).fill(65535), C = this.comb = new Uint8Array(NX * NZ), Q = this.across = new Float32Array(NX * NZ).fill(90), A = new Float32Array(NX * NZ), R = Math.ceil((M.reach ?? 68) / CELL), c2 = CELL / 2;
     this.info.trails.forEach((t, id) => {
+      let len = 0; // down the trail to here
       for (let s = 0; s + 1 < t.p.length; s++) {
         const [ax, az] = t.p[s], [bx, bz] = t.p[s + 1], ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez || 1;
         const x0 = Math.max(0, (Math.min(ax, bx) / CELL | 0) - R), x1 = Math.min(NX - 1, (Math.max(ax, bx) / CELL | 0) + R), z0 = Math.max(0, (Math.min(az, bz) / CELL | 0) - R), z1 = Math.min(NZ - 1, (Math.max(az, bz) / CELL | 0) + R);
         for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
           const px = i * CELL + c2 - ax, pz = j * CELL + c2 - az, u = clamp((px * ex + pz * ez) / L, 0, 1), q = Math.hypot(px - ex * u, pz - ez * u), k = j * NX + i;
-          if (q < D[k]) { D[k] = q; Q[k] = ex * pz < ez * px ? -q : q; I[k] = id; C[k] = s === 0 && u === 0 || s + 2 === t.p.length && u === 1 ? 0 : 1; }
+          if (q < D[k]) { D[k] = q; Q[k] = ex * pz < ez * px ? -q : q; I[k] = id; A[k] = len + u * Math.sqrt(L); C[k] = s === 0 && u === 0 || s + 2 === t.p.length && u === 1 ? 0 : 1; }
         }
+        len += Math.sqrt(L);
       }
     });
+    this.smoothWay(A);
     // across keeps the side of the line, so the ribs run straight over the middle. No ribs past the end of a trail or where two trails meet
     const G = new Uint8Array(NX * NZ); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i, g = Math.hypot(Q[k + 1] - Q[k - 1], Q[k + NX] - Q[k - NX]) / (2 * CELL); if (C[k] && D[k] < 40 && g > .82 && g < 1.15) G[k] = 1; } this.comb = G;
   }
@@ -148,11 +168,16 @@ export class World {
     this.near(x, z, r, p => { if (Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r) out.push([p[0], p[1], p[2], p[3], p]); }); return out;
   }
 }
+// Each bump has its own height, and the spacing drifts, so that no two look alike. The same lines run in the shader (MOGUL): change both.
 export function mogulShape(x, z) {
-  const wx = x + 1.3 * Math.sin(z * .21) + .7 * Math.sin(x * .13 + z * .37), wz = z + 1.1 * Math.sin(x * .17 + 1.) + .8 * Math.sin(z * .29 - x * .11);
-  const s = Math.sin(wx * 1.02 + wz * .72) * Math.sin(wz * 1.02 - wx * .72);
-  return .34 * s + .10 * Math.abs(s);
+  const wx = x + 3.4 * Math.sin(z * .083 + x * .031) + 1.3 * Math.sin(z * .21) + .7 * Math.sin(x * .13 + z * .37), wz = z + 3.1 * Math.sin(x * .091 - z * .027 + 2.) + 1.1 * Math.sin(x * .17 + 1.) + .8 * Math.sin(z * .29 - x * .11);
+  const a = wx * .80 + wz * .57, b = wz * .80 - wx * .57, s = Math.sin(a) * Math.sin(b);
+  const r = .5 + .27 * Math.sin(a * .764 - b * .672) + .23 * Math.sin(a * .333 + b * .545 + 1.);
+  return (.42 + 1.85 * r * r) * (.36 * s + .10 * Math.abs(s));
 }
+export const MOGUL = `float mogulShape(vec2 p){ float x=p.x,z=p.y; float wx=x+3.4*sin(z*.083+x*.031)+1.3*sin(z*.21)+.7*sin(x*.13+z*.37), wz=z+3.1*sin(x*.091-z*.027+2.)+1.1*sin(x*.17+1.)+.8*sin(z*.29-x*.11);
+  float a=wx*.80+wz*.57, b=wz*.80-wx*.57, s=sin(a)*sin(b);
+  float r=.5+.27*sin(a*.764-b*.672)+.23*sin(a*.333+b*.545+1.); return (.42+1.85*r*r)*(.36*s+.10*abs(s)); }`;
 // ---------------------------------------------------------------- GPU copies
 export function textures(world, renderer) {
   const tex = (d, w, h, fmt, type, o = {}) => { const t = new THREE.DataTexture(d, w, h, fmt, type); t.minFilter = o.min ?? THREE.NearestFilter; t.magFilter = o.mag ?? THREE.NearestFilter; t.generateMipmaps = !!o.mip; t.wrapS = t.wrapT = o.wrap ?? THREE.ClampToEdgeWrapping; t.anisotropy = o.ani ?? 1; t.needsUpdate = true; return t; };
